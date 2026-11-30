@@ -1,0 +1,52 @@
+<%- include('../../partials/header') %>
+<section class="content-block white">
+  <div class="container">
+    <%- include('../../partials/breadcrumbs', {
+      crumbs: [{ label: 'Organisations' }]
+    }) %>
+    <div class="page-title"><h1>Organisations</h1></div>
+    <p id="tenants-message" class="message"></p>
+    <p id="unassigned-requests" class="message" hidden></p>
+
+    <section class="page-panel" id="tenants-section">
+      <table class="admin-table" id="tenants-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Domain</th>
+            <th>Expires</th>
+            <th>Members</th>
+            <th>Pending</th>
+            <th>Sessions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="section-actions">
+        <button type="button" id="open-tenant-modal">Add organisation</button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<dialog id="tenant-modal" class="admin-modal">
+  <form method="dialog" id="create-tenant-form" class="admin-modal-card">
+    <h2>Add organisation</h2>
+    <label for="tenant-name">Organisation name</label>
+    <input id="tenant-name" name="name" required>
+    <label for="tenant-domain">Email domain</label>
+    <input id="tenant-domain" name="domain" placeholder="example.org" required>
+    <label for="tenant-expiresAt">Expiry date</label>
+    <input id="tenant-expiresAt" name="expiresAt" type="date" required>
+    <p>Member emails must use this domain. Only listed members get teacher access. Access ends at the end of the expiry date (UTC).</p>
+    <p id="tenant-modal-message" class="message"></p>
+    <div class="form-actions">
+      <button type="submit" value="confirm">Add organisation</button>
+      <button type="submit" value="cancel" class="btn-secondary" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>window.IS_ADMIN = <%= user && user.type === 'admin' ? 'true' : 'false' %>;</script>
+<script src="/js/tenants.js"></script>
+<%- include('../../partials/footer') %>

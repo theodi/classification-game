@@ -44,9 +44,25 @@
         }
         .target {
             padding-left: 0.4em;
+            color: inherit;
         }
         .number {
             padding-right: 0.4em;
+            color: inherit;
+        }
+        card .titles {
+            background: #e8ecf4;
+            color: #111;
+            align-items: center;
+            min-height: 1.4em;
+        }
+        card[data-city-tone="ny"] .titles {
+            background: #072589;
+            color: #fff;
+        }
+        card[data-city-tone="sf"] .titles {
+            background: #993399;
+            color: #fff;
         }
         card table {
             font-size: 1em;
@@ -77,9 +93,18 @@
             });
         }
 
+        function cityTone(city) {
+            var name = String(city || '').toLowerCase();
+            if (name.indexOf('new york') !== -1 || name === 'ny') return 'ny';
+            if (name.indexOf('san francisco') !== -1 || name === 'sf') return 'sf';
+            return '';
+        }
+
         function renderCard(data, count, color, type) {
+            var tone = cityTone(data.city);
+            var toneAttr = tone ? ' data-city-tone="' + tone + '"' : '';
             var cardHtml = `
-                <card class="card-${type}" id="b${count}">
+                <card class="card-${type}" id="b${count}"${toneAttr}>
                     <div class="titles">
                         <h1 class="target">${data.city}</h1>
                         <h1 class="number">#${count}</h1>

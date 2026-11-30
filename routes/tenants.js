@@ -12,13 +12,11 @@
  *   /tenants/:id/results
  *   /groups/:groupId/results
  *
- * Browser HTML still uses the existing school/session views via redirect
- * so the management UI stays stable while the API unifies.
+ * HTML uses organisation/tenant templates under /tenants paths.
  */
 const accounts = require('../lib/accounts');
 const tenants = require('../lib/tenants');
 const groups = require('../lib/groups');
-const schools = require('../lib/schools');
 const mail = require('../lib/mail');
 
 const EVAL_SET_IDS = Array.from({ length: 20 }, function(_, index) {
@@ -71,8 +69,8 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.status(403).json({ error: tenants.EXPIRED_MESSAGE });
     }
-    res.locals.pageTitle = 'Access expired';
-    return res.status(403).render('pages/school/expired');
+    res.locals.pageTitle = 'Organisation access expired';
+    return res.status(403).render('pages/tenant/expired');
   }
 
   async function loadTenantAccess(req, res, next) {
@@ -80,7 +78,7 @@ function register(app, deps) {
       const tenant = await tenants.findById(dbo, req.params.id);
       if (!tenant) {
         if (wantsJson(req)) {
-          return res.status(404).json({ error: 'Tenant not found' });
+          return res.status(404).json({ error: 'Organisation not found' });
         }
         res.locals.pageTitle = '404 Not Found';
         return res.status(404).render('errors/404');
@@ -88,7 +86,7 @@ function register(app, deps) {
       const account = currentAccount(req);
       if (!tenants.canAccessTenant(account, String(tenant._id))) {
         if (wantsJson(req)) {
-          return res.status(403).json({ error: 'You cannot access this tenant' });
+          return res.status(403).json({ error: 'You cannot access this organisation' });
         }
         res.locals.pageTitle = '401 Unauthorised';
         return res.status(401).render('errors/401');
@@ -97,19 +95,16 @@ function register(app, deps) {
         return expiredResponse(req, res);
       }
       req.tenant = tenant;
-      req.school = tenant; // school views still expect req.school during transition
       res.locals.tenantId = String(tenant._id);
-      res.locals.schoolId = String(tenant._id);
-      res.locals.schoolName = tenant.name;
       res.locals.tenantName = tenant.name;
-      res.locals.schoolExpired = tenants.isExpired(tenant);
+      res.locals.organisationExpired = tenants.isExpired(tenant);
       return next();
     } catch (error) {
       console.error(error);
       if (wantsJson(req)) {
-        return res.status(500).json({ error: 'Could not load tenant' });
+        return res.status(500).json({ error: 'Could not load organisation' });
       }
-      return res.status(500).send('Could not load tenant');
+      return res.status(500).send('Could not load organisation');
     }
   }
 
@@ -120,14 +115,34 @@ function register(app, deps) {
   // --- Tenants ---
 
   app.get('/tenants', requireManager, async function(req, res) {
-    if (!wantsJson(req)) {
-      return res.redirect('/schools');
+    const account = currentAccount(req);
+    if (account.type === 'teacher') {
+      const tenantId = tenants.accountTenantId(account);
+      if (!tenantId) {
+        if (wantsJson(req)) {
+          return res.status(403).json({ error: 'You are not assigned to an organisation' });
+        }
+        res.locals.pageTitle = 'No organisation assigned';
+        return res.render('pages/tenant/unassigned');
+      }
+      const tenant = await tenants.findById(dbo, tenantId);
+      if (!tenant || tenants.isExpired(tenant)) {
+        return expiredResponse(req, res);
+      }
+      if (!wantsJson(req)) {
+        return res.redirect('/tenants/' + tenantId);
+      }
     }
-    return res.json(await tenants.listTenantsWithStats(dbo, currentAccount(req)));
+    if (wantsJson(req)) {
+      return res.json(await tenants.listTenantsWithStats(dbo, account));
+    }
+    res.locals.pageTitle = 'Organisations';
+    return res.render('pages/tenant/list');
   });
 
   app.get('/tenants/new', requireAdmin, function(req, res) {
-    return res.redirect('/schools/new');
+    res.locals.pageTitle = 'Create organisation';
+    return res.render('pages/tenant/create');
   });
 
   app.post('/tenants', requireAdmin, async function(req, res) {
@@ -141,7 +156,7 @@ function register(app, deps) {
       if (wantsJson(req)) {
         return res.status(201).json(tenants.publicTenant(tenant));
       }
-      return res.redirect('/schools/' + tenant._id);
+      return res.redirect('/tenants/' + tenant._id);
     } catch (error) {
       const status = error.code === 'CONFLICT' ? 409 : error.code === 'BAD_REQUEST' ? 400 : 500;
       return res.status(status).json({ error: error.message || 'Could not create tenant' });
@@ -152,7 +167,49 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.json(tenants.publicTenant(req.tenant));
     }
-    return res.redirect('/schools/' + req.params.id);
+    res.locals.pageTitle = req.tenant.name;
+    res.locals.evalSetIds = EVAL_SET_IDS;
+    return res.render('pages/tenant/home');
+  });
+
+  app.get('/tenants/:id/users', requireManager, loadTenantAccess, function(req, res) {
+    if (wantsJson(req)) {
+      return res.redirect(307, '/tenants/' + req.params.id + '/members');
+    }
+    res.locals.pageTitle = 'Users — ' + req.tenant.name;
+    return res.render('pages/tenant/users');
+  });
+
+  app.get('/tenants/:id/details', requireManager, loadTenantAccess, function(req, res) {
+    if (wantsJson(req)) {
+      return res.json(tenants.publicTenant(req.tenant));
+    }
+    res.locals.pageTitle = 'Organisation — ' + req.tenant.name;
+    return res.render('pages/tenant/details');
+  });
+
+  app.get('/tenants/:id/edit', requireAdmin, loadTenantAccess, function(req, res) {
+    return res.redirect('/tenants/' + req.params.id + '/details');
+  });
+
+  app.post('/tenants/:id', requireAdmin, loadTenantAccess, async function(req, res) {
+    try {
+      const tenant = await tenants.updateTenant(dbo, req.params.id, {
+        name: req.body.name,
+        domain: req.body.domain,
+        expiresAt: req.body.expiresAt
+      });
+      if (!tenant) {
+        return res.status(404).json({ error: 'Organisation not found' });
+      }
+      if (wantsJson(req)) {
+        return res.json(tenants.publicTenant(tenant));
+      }
+      return res.redirect('/tenants/' + req.params.id);
+    } catch (error) {
+      const status = error.code === 'CONFLICT' ? 409 : error.code === 'BAD_REQUEST' ? 400 : 500;
+      return res.status(status).json({ error: error.message || 'Could not update tenant' });
+    }
   });
 
   app.patch('/tenants/:id', requireAdmin, loadTenantAccess, async function(req, res) {
@@ -163,7 +220,7 @@ function register(app, deps) {
         expiresAt: req.body.expiresAt
       });
       if (!tenant) {
-        return res.status(404).json({ error: 'Tenant not found' });
+        return res.status(404).json({ error: 'Organisation not found' });
       }
       return res.json(tenants.publicTenant(tenant));
     } catch (error) {
@@ -178,7 +235,7 @@ function register(app, deps) {
       if (wantsJson(req)) {
         return res.status(204).send();
       }
-      return res.redirect('/schools');
+      return res.redirect('/tenants');
     } catch (error) {
       const status = error.code === 'CONFLICT' ? 409 : 500;
       return res.status(status).json({ error: error.message || 'Could not delete tenant' });
@@ -192,19 +249,19 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.json(rows.map(accounts.publicAccount));
     }
-    return res.redirect('/schools/' + req.params.id);
+    return res.redirect('/tenants/' + req.params.id + '/users');
   });
 
   app.post('/tenants/:id/members', requireManager, loadTenantAccess, async function(req, res) {
     if (!tenants.canManageMembers(currentAccount(req), req.params.id)) {
-      return res.status(403).json({ error: 'You cannot add members to this tenant' });
+      return res.status(403).json({ error: 'You cannot add members to this organisation' });
     }
     try {
       const member = await tenants.addMember(dbo, req.tenant, req.body.email, currentAccount(req).email);
       if (wantsJson(req)) {
         return res.status(201).json(accounts.publicAccount(member));
       }
-      return res.redirect('/schools/' + req.params.id);
+      return res.redirect('/tenants/' + req.params.id);
     } catch (error) {
       const status = error.code === 'CONFLICT' ? 409 : error.code === 'BAD_REQUEST' ? 400 : 500;
       return res.status(status).json({ error: error.message || 'Could not add member' });
@@ -213,7 +270,7 @@ function register(app, deps) {
 
   app.delete('/tenants/:id/members/:accountId', requireManager, loadTenantAccess, async function(req, res) {
     if (!tenants.canManageMembers(currentAccount(req), req.params.id)) {
-      return res.status(403).json({ error: 'You cannot remove members from this tenant' });
+      return res.status(403).json({ error: 'You cannot remove members from this organisation' });
     }
     const removed = await tenants.removeMember(dbo, req.params.id, req.params.accountId);
     if (!removed) {
@@ -222,7 +279,101 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.status(204).send();
     }
-    return res.redirect('/schools/' + req.params.id);
+    return res.redirect('/tenants/' + req.params.id);
+  });
+
+  app.patch('/tenants/:id/members/:accountId', requireManager, loadTenantAccess, async function(req, res) {
+    if (!tenants.canManageMembers(currentAccount(req), req.params.id)) {
+      return res.status(403).json({ error: 'You cannot update members for this organisation' });
+    }
+    if (!ObjectId.isValid(req.params.accountId)) {
+      return res.status(404).json({ error: 'Member not found' });
+    }
+    const account = await dbo.getDb().collection('accounts').findOne({
+      _id: new ObjectId(req.params.accountId)
+    });
+    const accountTenantId = account ? String(account.tenantId || account.schoolId || '') : '';
+    if (!account || accountTenantId !== String(req.params.id) || account.status === 'pending') {
+      return res.status(404).json({ error: 'Member not found' });
+    }
+    if (account.type === 'admin' && !tenants.isPlatformAdmin(currentAccount(req))) {
+      return res.status(403).json({ error: 'You cannot change platform admins' });
+    }
+    const update = {};
+    if (req.body.type === 'teacher' || req.body.type === 'selfpaced') {
+      update.type = req.body.type;
+    }
+    if (tenants.isPlatformAdmin(currentAccount(req)) && req.body.type === 'admin') {
+      update.type = 'admin';
+    }
+    if (req.body.status === 'active' || req.body.status === 'disabled') {
+      update.status = req.body.status;
+    }
+    if (!Object.keys(update).length) {
+      return res.status(400).json({ error: 'Nothing to change' });
+    }
+    update.decidedAt = new Date();
+    update.decidedBy = currentAccount(req).email;
+    await dbo.getDb().collection('accounts').updateOne(
+      { _id: account._id },
+      { $set: update }
+    );
+    const updated = await dbo.getDb().collection('accounts').findOne({ _id: account._id });
+    return res.json(accounts.publicAccount(updated));
+  });
+
+  app.get('/tenants/:id/requests', requireManager, loadTenantAccess, async function(req, res) {
+    if (!wantsJson(req)) {
+      return res.redirect('/tenants/' + req.params.id + '#users-section');
+    }
+    const rows = await tenants.listPendingRequests(dbo, req.tenant);
+    return res.json(rows.map(accounts.publicAccount));
+  });
+
+  app.patch('/tenants/:id/requests/:accountId', requireManager, loadTenantAccess, async function(req, res) {
+    if (!tenants.canManageMembers(currentAccount(req), req.params.id)) {
+      return res.status(403).json({ error: 'You cannot review requests for this organisation' });
+    }
+    if (!ObjectId.isValid(req.params.accountId)) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    const decision = req.body.decision;
+    const type = req.body.type === 'teacher' || req.body.type === 'selfpaced' ? req.body.type : null;
+    if (decision !== 'approve' && decision !== 'reject') {
+      return res.status(400).json({ error: 'Choose approve or reject' });
+    }
+    if (decision === 'approve' && !type) {
+      return res.status(400).json({ error: 'Choose an account type' });
+    }
+    const pending = await dbo.getDb().collection('accounts').findOne({
+      _id: new ObjectId(req.params.accountId),
+      status: 'pending'
+    });
+    if (!pending) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    const pendingRows = await tenants.listPendingRequests(dbo, req.tenant);
+    const allowed = pendingRows.some(function(row) {
+      return String(row._id) === String(pending._id);
+    });
+    if (!allowed) {
+      return res.status(404).json({ error: 'Request not found' });
+    }
+    const tenantId = String(req.params.id);
+    const update = {
+      status: decision === 'approve' ? 'active' : 'disabled',
+      decidedAt: new Date(),
+      decidedBy: currentAccount(req).email
+    };
+    if (decision === 'approve') {
+      update.type = type;
+      update.tenantId = tenantId;
+    }
+    await dbo.getDb().collection('accounts').updateOne(
+      { _id: pending._id },
+      { $set: update }
+    );
+    return res.json({ ok: true });
   });
 
   // --- Groups ---
@@ -232,7 +383,7 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.json(rows.map(groups.publicGroup));
     }
-    return res.redirect('/schools/' + req.params.id);
+    return res.redirect('/tenants/' + req.params.id);
   });
 
   app.post('/tenants/:id/groups', requireManager, loadTenantAccess, async function(req, res) {
@@ -245,7 +396,7 @@ function register(app, deps) {
       if (wantsJson(req)) {
         return res.status(201).json(groups.publicGroup(group));
       }
-      return res.redirect('/schools/' + req.params.id);
+      return res.redirect('/tenants/' + req.params.id);
     } catch (error) {
       const status = error.code === 'BAD_REQUEST' ? 400 : 500;
       return res.status(status).json({ error: error.message || 'Could not create group' });
@@ -260,7 +411,7 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.json(groups.publicGroup(group));
     }
-    return res.redirect('/schools/' + req.params.id);
+    return res.redirect('/tenants/' + req.params.id);
   });
 
   app.patch('/tenants/:id/groups/:groupId', requireManager, loadTenantAccess, async function(req, res) {
@@ -287,7 +438,7 @@ function register(app, deps) {
       if (wantsJson(req)) {
         return res.status(204).send();
       }
-      return res.redirect('/schools/' + req.params.id);
+      return res.redirect('/tenants/' + req.params.id);
     } catch (error) {
       const status = error.code === 'CONFLICT' ? 409 : 500;
       return res.status(status).json({ error: error.message || 'Could not delete group' });
@@ -326,7 +477,9 @@ function register(app, deps) {
 
   app.get('/tenants/:id/sessions', requireManager, loadTenantAccess, async function(req, res) {
     if (!wantsJson(req)) {
-      return res.redirect('/schools/' + req.params.id);
+      res.locals.pageTitle = 'Sessions — ' + req.tenant.name;
+      res.locals.id = req.params.id;
+      return res.render('pages/tenant/sessions');
     }
     const rows = await dbo.getDb().collection('Sessions').find({
       $or: [
@@ -346,13 +499,12 @@ function register(app, deps) {
       if (groupId) {
         const group = await groups.findById(dbo, groupId);
         if (!group || String(group.tenantId) !== tenantId) {
-          return res.status(400).json({ error: 'groupId must belong to this tenant' });
+          return res.status(400).json({ error: 'groupId must belong to this organisation' });
         }
       }
       const data = {
         name: String(req.body.name || '').trim().slice(0, 200),
         tenantId: tenantId,
-        schoolId: tenantId,
         leaderboardId: tenantId,
         hidePublic: req.body.hidePublic === 'on' ? 'on' : 'off',
         evalSetId: evalSetId,
@@ -371,11 +523,19 @@ function register(app, deps) {
       if (wantsJson(req)) {
         return res.status(201).json(data);
       }
-      return res.redirect('/schools/' + tenantId);
+      return res.redirect('/tenants/' + tenantId + '/sessions/' + data._id);
     } catch (error) {
       console.error(error);
       return res.status(500).json({ error: 'Could not create session' });
     }
+  });
+
+  app.get('/tenants/:id/sessions/new', requireManager, loadTenantAccess, function(req, res) {
+    return res.redirect('/tenants/' + req.params.id + '/sessions');
+  });
+
+  app.get('/tenants/:id/sessions/:sessionId/submit', requireManager, loadTenantAccess, function(req, res) {
+    return res.redirect('/tenants/' + req.params.id + '/sessions/' + req.params.sessionId);
   });
 
   app.get('/tenants/:id/sessions/:sessionId', requireManager, loadTenantAccess, async function(req, res) {
@@ -391,12 +551,94 @@ function register(app, deps) {
     if (wantsJson(req)) {
       return res.json(session);
     }
-    return res.redirect('/schools/' + req.params.id + '/sessions/' + req.params.sessionId);
+    res.locals.pageTitle = session.name || 'Session';
+    res.locals.id = req.params.id;
+    res.locals.sessionId = req.params.sessionId;
+    return res.render('pages/session/view');
+  });
+
+  app.get('/tenants/:id/sessions/:sessionId/edit', requireManager, loadTenantAccess, async function(req, res) {
+    res.locals.pageTitle = 'Edit session';
+    res.locals.id = req.params.id;
+    res.locals.sessionId = req.params.sessionId;
+    res.locals.evalSetIds = EVAL_SET_IDS;
+    return res.render('pages/session/edit');
+  });
+
+  app.get('/tenants/:id/sessions/:sessionId/board', requireManager, loadTenantAccess, function(req, res) {
+    if (wantsJson(req)) {
+      return res.redirect(307, '/tenants/' + req.params.id + '/sessions/' + req.params.sessionId + '/results');
+    }
+    res.locals.pageTitle = 'Class board';
+    res.locals.id = req.params.id;
+    res.locals.sessionId = req.params.sessionId;
+    return res.render('pages/session/board');
+  });
+
+  app.put('/tenants/:id/sessions/:sessionId', requireManager, loadTenantAccess, async function(req, res) {
+    if (!ObjectId.isValid(req.params.sessionId)) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const existing = await dbo.getDb().collection('Sessions').findOne({ _id: new ObjectId(req.params.sessionId) });
+    if (!existing || !sessionBelongsToTenant(existing, req.params.id)) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const update = {};
+    const unset = {};
+    if (typeof req.body.name === 'string' && req.body.name.trim()) {
+      update.name = req.body.name.trim().slice(0, 200);
+    }
+    if (req.body.groupId !== undefined) {
+      const groupId = String(req.body.groupId || '').trim();
+      if (groupId) {
+        const group = await groups.findById(dbo, groupId);
+        if (!group || String(group.tenantId) !== String(req.params.id)) {
+          return res.status(400).json({ error: 'groupId must belong to this organisation' });
+        }
+        update.groupId = groupId;
+      } else {
+        unset.groupId = '';
+      }
+    }
+    if (!Object.keys(update).length && !Object.keys(unset).length) {
+      return res.status(400).json({ error: 'Nothing to change' });
+    }
+    const ops = {};
+    if (Object.keys(update).length) {
+      ops.$set = update;
+    }
+    if (Object.keys(unset).length) {
+      ops.$unset = unset;
+    }
+    await dbo.getDb().collection('Sessions').updateOne(
+      { _id: new ObjectId(req.params.sessionId) },
+      ops
+    );
+    return res.status(200).json({ message: 'Session updated' });
+  });
+
+  app.delete('/tenants/:id/sessions/:sessionId', requireManager, loadTenantAccess, async function(req, res) {
+    if (!ObjectId.isValid(req.params.sessionId)) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    const results = await dbo.getDb().collection('Results').countDocuments({ sessionId: String(req.params.sessionId) });
+    if (results > 0) {
+      return res.status(409).json({ error: 'Cannot delete a session that has results' });
+    }
+    const existing = await dbo.getDb().collection('Sessions').findOne({ _id: new ObjectId(req.params.sessionId) });
+    if (!existing || !sessionBelongsToTenant(existing, req.params.id)) {
+      return res.status(404).json({ error: 'Session not found' });
+    }
+    await dbo.getDb().collection('Sessions').deleteOne({ _id: new ObjectId(req.params.sessionId) });
+    if (wantsJson(req)) {
+      return res.status(204).send();
+    }
+    return res.redirect('/tenants/' + req.params.id + '#sessions-section');
   });
 
   app.get('/tenants/:id/sessions/:sessionId/results', requireManager, loadTenantAccess, async function(req, res) {
     if (!wantsJson(req)) {
-      return res.redirect('/schools/' + req.params.id + '/sessions/' + req.params.sessionId);
+      return res.redirect('/tenants/' + req.params.id + '/sessions/' + req.params.sessionId);
     }
     const session = await dbo.getDb().collection('Sessions').findOne({
       _id: new ObjectId(req.params.sessionId)
@@ -433,7 +675,9 @@ function register(app, deps) {
 
   app.get('/tenants/:id/results', requireManager, loadTenantAccess, async function(req, res) {
     if (!wantsJson(req)) {
-      return res.redirect('/schools/' + req.params.id + '/results');
+      res.locals.pageTitle = 'Organisation leaderboard — ' + req.tenant.name;
+      res.locals.id = req.params.id;
+      return res.render('pages/tenant/board');
     }
     const sessionDocs = await dbo.getDb().collection('Sessions').find({
       $or: [
@@ -443,10 +687,18 @@ function register(app, deps) {
       ]
     }).toArray();
     const sessionIds = sessionDocs.map(function(row) { return String(row._id); });
+    const sessionNames = {};
+    sessionDocs.forEach(function(row) {
+      sessionNames[String(row._id)] = row.name || String(row._id);
+    });
     const output = await dbo.getDb().collection('Results').find({
       sessionId: { $in: sessionIds }
     }).sort({ score: -1 }).toArray();
-    return res.json(output);
+    return res.json(output.map(function(row) {
+      return Object.assign({}, row, {
+        sessionName: sessionNames[String(row.sessionId)] || row.sessionId || ''
+      });
+    }));
   });
 
   app.get('/public/results', requireManager, async function(req, res) {
@@ -459,7 +711,7 @@ function register(app, deps) {
       return res.status(400).json({ error: 'tenantId required' });
     }
     if (!tenants.canAccessTenant(account, tenantId)) {
-      return res.status(403).json({ error: 'You cannot access this tenant' });
+      return res.status(403).json({ error: 'You cannot access this organisation' });
     }
     const sessionDocs = await dbo.getDb().collection('Sessions').find({
       hidePublic: 'off',
@@ -520,6 +772,55 @@ function register(app, deps) {
       console.error(error);
       return res.status(500).json({ error: 'Could not send the link' });
     }
+  });
+
+  // --- Teacher short aliases (own organisation) ---
+
+  async function resolveOwnTenant(req, res) {
+    const account = currentAccount(req);
+    const tenantId = tenants.accountTenantId(account);
+    if (!tenantId) {
+      if (wantsJson(req)) {
+        return null;
+      }
+      res.locals.pageTitle = 'No organisation assigned';
+      res.render('pages/tenant/unassigned');
+      return null;
+    }
+    return tenantId;
+  }
+
+  app.get('/users', requireManager, async function(req, res) {
+    if (tenants.isPlatformAdmin(currentAccount(req))) {
+      return res.redirect('/tenants');
+    }
+    const tenantId = await resolveOwnTenant(req, res);
+    if (!tenantId) {
+      return;
+    }
+    return res.redirect('/tenants/' + tenantId + '/users');
+  });
+
+  app.get('/sessions', requireManager, async function(req, res) {
+    if (tenants.isPlatformAdmin(currentAccount(req))) {
+      return res.redirect('/tenants');
+    }
+    const tenantId = await resolveOwnTenant(req, res);
+    if (!tenantId) {
+      return;
+    }
+    return res.redirect('/tenants/' + tenantId + '/sessions');
+  });
+
+  app.get('/leaderboard', requireManager, async function(req, res) {
+    if (tenants.isPlatformAdmin(currentAccount(req))) {
+      return res.redirect('/tenants');
+    }
+    const tenantId = await resolveOwnTenant(req, res);
+    if (!tenantId) {
+      return;
+    }
+    return res.redirect('/tenants/' + tenantId + '/results');
   });
 }
 

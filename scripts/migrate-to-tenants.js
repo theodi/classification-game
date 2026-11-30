@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Migrate toward the unified multi-tenant model.
+ * Migrate to the unified multi-tenant model.
  *
- * 1. Schools → Tenants identity fields (tenantId on Schools + accounts + Sessions)
- * 2. Upstream Leaderboards → Groups under an ODI tenant (default)
- * 3. Sessions get tenantId / groupId from schoolId / leaderboardId where possible
+ * 1. Rename/copy Schools → Tenants
+ * 2. Backfill tenantId on Tenants, accounts, Sessions
+ * 3. Unset legacy schoolId where tenantId is set
+ * 4. Leaderboards → Groups under ODI tenant
  *
  * Usage:
  *   node scripts/migrate-to-tenants.js
@@ -15,7 +16,6 @@
 require('dotenv').config({ path: './config.env' });
 
 const dbo = require('../db/conn');
-const ObjectId = require('mongodb').ObjectID;
 const groups = require('../lib/groups');
 const tenants = require('../lib/tenants');
 
@@ -26,17 +26,46 @@ function asId(value) {
   return value === undefined || value === null ? '' : String(value);
 }
 
+async function renameSchoolsToTenants(db) {
+  const collections = await db.listCollections().toArray();
+  const names = collections.map(function(c) { return c.name; });
+  const hasSchools = names.indexOf('Schools') !== -1;
+  const hasTenants = names.indexOf('Tenants') !== -1;
+  if (!hasSchools) {
+    console.log('No Schools collection (already migrated or empty)');
+    return;
+  }
+  if (!hasTenants) {
+    await db.renameCollection('Schools', 'Tenants');
+    console.log('Renamed Schools → Tenants');
+    return;
+  }
+  const legacy = await db.collection('Schools').find({}).toArray();
+  let copied = 0;
+  for (const doc of legacy) {
+    const existing = await db.collection('Tenants').findOne({ _id: doc._id });
+    if (existing) {
+      continue;
+    }
+    await db.collection('Tenants').insertOne(doc);
+    copied += 1;
+  }
+  await db.collection('Schools').drop();
+  console.log('Merged Schools into Tenants (copied ' + copied + '), dropped Schools');
+}
+
 async function ensureOdiTenant(db) {
-  const existing = await db.collection('Schools').findOne({
+  const col = db.collection('Tenants');
+  const existing = await col.findOne({
     $or: [
       { domain: ODI_TENANT_DOMAIN },
       { name: ODI_TENANT_NAME }
     ]
   });
   if (existing) {
-    await db.collection('Schools').updateOne(
+    await col.updateOne(
       { _id: existing._id },
-      { $set: { tenantId: String(existing._id) } }
+      { $set: { tenantId: String(existing._id), type: existing.type || 'organisation' } }
     );
     return existing;
   }
@@ -49,9 +78,9 @@ async function ensureOdiTenant(db) {
     createdBy: 'migration',
     createdAt: new Date()
   };
-  const result = await db.collection('Schools').insertOne(doc);
+  const result = await col.insertOne(doc);
   doc._id = result.insertedId;
-  await db.collection('Schools').updateOne(
+  await col.updateOne(
     { _id: doc._id },
     { $set: { tenantId: String(doc._id) } }
   );
@@ -60,33 +89,48 @@ async function ensureOdiTenant(db) {
   return doc;
 }
 
-async function backfillSchoolTenantIds(db) {
-  const schools = await db.collection('Schools').find({}).toArray();
+async function backfillTenantIds(db) {
+  const rows = await db.collection('Tenants').find({}).toArray();
   let updated = 0;
-  for (const school of schools) {
-    const id = String(school._id);
-    if (school.tenantId === id) {
+  for (const row of rows) {
+    const id = String(row._id);
+    const patch = {};
+    if (row.tenantId !== id) {
+      patch.tenantId = id;
+    }
+    if (row.type === 'school') {
+      patch.type = 'organisation';
+    }
+    if (!Object.keys(patch).length) {
       continue;
     }
-    await db.collection('Schools').updateOne(
-      { _id: school._id },
-      { $set: { tenantId: id } }
-    );
+    await db.collection('Tenants').updateOne({ _id: row._id }, { $set: patch });
     updated += 1;
   }
-  console.log('Backfilled tenantId on Schools:', updated);
+  console.log('Backfilled tenantId on Tenants:', updated);
 }
 
 async function backfillAccountTenantIds(db) {
-  const rows = await db.collection('accounts').find({ schoolId: { $exists: true, $ne: null } }).toArray();
+  const rows = await db.collection('accounts').find({
+    $or: [
+      { schoolId: { $exists: true, $ne: null } },
+      { tenantId: { $exists: true, $ne: null } }
+    ]
+  }).toArray();
   let n = 0;
   for (const row of rows) {
     const tenantId = asId(row.tenantId || row.schoolId);
-    if (asId(row.tenantId) === tenantId) continue;
-    await db.collection('accounts').updateOne({ _id: row._id }, { $set: { tenantId: tenantId } });
+    if (!tenantId) {
+      continue;
+    }
+    const ops = { $set: { tenantId: tenantId } };
+    if (row.schoolId) {
+      ops.$unset = { schoolId: '' };
+    }
+    await db.collection('accounts').updateOne({ _id: row._id }, ops);
     n += 1;
   }
-  console.log('Backfilled tenantId on accounts:', n);
+  console.log('Backfilled/cleaned tenantId on accounts:', n);
 }
 
 async function backfillSessionTenantIds(db) {
@@ -94,16 +138,23 @@ async function backfillSessionTenantIds(db) {
   let updated = 0;
   for (const session of sessions) {
     const tenantId = asId(session.tenantId || session.schoolId || session.leaderboardId);
-    if (!tenantId) continue;
-    const patch = {};
-    if (asId(session.tenantId) !== tenantId) patch.tenantId = tenantId;
-    if (!session.schoolId) patch.schoolId = tenantId;
-    if (!session.leaderboardId) patch.leaderboardId = tenantId;
-    if (!Object.keys(patch).length) continue;
-    await db.collection('Sessions').updateOne({ _id: session._id }, { $set: patch });
+    if (!tenantId) {
+      continue;
+    }
+    const ops = {
+      $set: { tenantId: tenantId },
+      $unset: {}
+    };
+    if (session.schoolId) {
+      ops.$unset.schoolId = '';
+    }
+    if (!Object.keys(ops.$unset).length) {
+      delete ops.$unset;
+    }
+    await db.collection('Sessions').updateOne({ _id: session._id }, ops);
     updated += 1;
   }
-  console.log('Backfilled tenantId on Sessions:', updated);
+  console.log('Backfilled/cleaned tenantId on Sessions:', updated);
 }
 
 async function migrateLeaderboardsToGroups(db, odiTenant) {
@@ -111,7 +162,7 @@ async function migrateLeaderboardsToGroups(db, odiTenant) {
   try {
     leaderboards = await db.collection('Leaderboards').find({}).toArray();
   } catch (err) {
-    console.log('No Leaderboards collection (ok for school-only DBs)');
+    console.log('No Leaderboards collection');
     return;
   }
   if (!leaderboards.length) {
@@ -146,9 +197,9 @@ async function migrateLeaderboardsToGroups(db, odiTenant) {
         {
           $set: {
             groupId: String(group._id),
-            tenantId: odiId,
-            schoolId: session.schoolId || odiId
-          }
+            tenantId: odiId
+          },
+          $unset: { schoolId: '' }
         }
       );
       linked += 1;
@@ -165,10 +216,12 @@ async function main() {
     });
   });
   const db = dbo.getDb();
+
+  await renameSchoolsToTenants(db);
   await tenants.ensureIndexes(dbo);
   await groups.ensureIndexes(dbo);
 
-  await backfillSchoolTenantIds(db);
+  await backfillTenantIds(db);
   await backfillAccountTenantIds(db);
   await backfillSessionTenantIds(db);
 

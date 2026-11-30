@@ -63,7 +63,10 @@ function averageRuns(result) {
 
 function renderShare() {
   var link = gameUrl();
-  document.getElementById('game-link').textContent = link;
+  var openLink = document.getElementById('open-game-link');
+  if (openLink) {
+    openLink.href = link;
+  }
   var qrHost = document.getElementById('game-qr');
   qrHost.innerHTML = '';
   if (typeof QRCode !== 'undefined') {
@@ -90,7 +93,7 @@ var featuresLoaded = false;
 var groupTree = null;
 
 function loadSession() {
-  return jsonFetch('/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID).then(function(session) {
+  return jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID).then(function(session) {
     document.getElementById('session-heading').textContent = session.name || 'Session';
     document.getElementById('session-name').value = session.name || '';
     sessionEvalSetId = session.evalSetId || 'E01';
@@ -105,7 +108,7 @@ function loadSession() {
 }
 
 function loadResults() {
-  return jsonFetch('/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID + '/results').then(function(rows) {
+  return jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID + '/results').then(function(rows) {
     var body = document.querySelector('#results-table tbody');
     var empty = document.getElementById('results-empty');
     body.innerHTML = '';
@@ -299,7 +302,7 @@ function bindGroupTreeUi() {
 
 var inviteModal = document.getElementById('invite-modal');
 
-document.getElementById('game-link').addEventListener('click', function() {
+document.getElementById('copy-game-link').addEventListener('click', function() {
   navigator.clipboard.writeText(gameUrl()).then(function() {
     message('session-message', 'Link copied');
   }).catch(function() {
@@ -324,7 +327,7 @@ document.getElementById('invite-form').addEventListener('submit', function(event
     message('invite-message', 'Enter at least one email address');
     return;
   }
-  jsonFetch('/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID + '/invites', {
+  jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID + '/invites', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ emails: emails })
@@ -338,7 +341,7 @@ document.getElementById('invite-form').addEventListener('submit', function(event
 
 document.getElementById('session-name-form').addEventListener('submit', function(event) {
   event.preventDefault();
-  jsonFetch('/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID, {
+  jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name: document.getElementById('session-name').value })
@@ -354,9 +357,9 @@ document.getElementById('delete-session').addEventListener('click', function() {
   if (!confirm('Delete this session?')) {
     return;
   }
-  jsonFetch('/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID, { method: 'DELETE' })
+  jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID, { method: 'DELETE' })
     .then(function() {
-      window.location = '/schools/' + window.SCHOOL_ID + '#sessions-section';
+      window.location = '/tenants/' + window.TENANT_ID + '/sessions';
     })
     .catch(function(error) {
       message('details-message', error.message);

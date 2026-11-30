@@ -5,13 +5,28 @@
       crumbs: [{ label: 'Profile' }]
     }) %>
     <div class="page-title"><h1>Profile</h1></div>
-    <dl class="detail-list">
-      <dt>Email</dt><dd><%= user.email %></dd>
-      <dt>Account type</dt><dd><%= user.type %></dd>
-      <% if (user.schoolId) { %>
-        <dt>School</dt><dd><a href="/schools/<%= user.schoolId %>">Open school</a></dd>
-      <% } %>
-    </dl>
+    <section class="page-panel">
+      <h2>Account</h2>
+      <dl class="detail-list">
+        <dt>Email</dt><dd><%= user.email %></dd>
+        <dt>Account type</dt><dd><%= user.type %></dd>
+      </dl>
+    </section>
+    <% if (user.type === 'teacher' && typeof tenant !== 'undefined' && tenant) { %>
+      <section class="page-panel">
+        <h2>Organisation</h2>
+        <dl class="detail-list">
+          <dt>Name</dt><dd><%= tenant.name %></dd>
+          <dt>Domain</dt><dd>@<%= tenant.domain %></dd>
+          <dt>Expires</dt><dd><%= tenant.expiresOn || '—' %><%= tenant.expired ? ' (expired)' : '' %></dd>
+        </dl>
+        <div class="section-actions">
+          <a class="btn" href="/tenants/<%= tenant.id %>/details">Organisation details</a>
+        </div>
+      </section>
+    <% } else if (user.type === 'admin') { %>
+      <p><a href="/tenants">Manage organisations</a></p>
+    <% } %>
     <% if (user.type === 'selfpaced') { %>
       <p><a href="/play">Play the game</a></p>
     <% } %>

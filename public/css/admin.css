@@ -88,7 +88,7 @@ main.main-content {
 
 .container {
   padding: 10px 20px;
-  max-width: 1200px;
+  max-width: 1400px;
   margin: 0 auto;
   width: 100%;
 }
@@ -159,6 +159,168 @@ main.main-content {
   margin: 0 0 1rem;
 }
 
+.content-block h2,
+.content-block h3,
+.content-block h4,
+.content-block strong,
+.page-panel h2,
+.page-panel h3,
+.page-panel h4,
+.page-panel strong {
+  color: var(--color-dark-blue);
+}
+
+.login-google {
+  margin: 1rem 0;
+}
+
+.login-google img {
+  display: block;
+  max-width: 250px;
+  height: auto;
+}
+
+.login-divider {
+  margin: 1.25rem 0;
+  color: #667;
+  font-weight: 600;
+}
+
+.tenant-home {
+  min-height: calc(100vh - 10rem);
+  display: flex;
+  flex-direction: column;
+}
+
+.tenant-home .page-title.home-title-row,
+.tenant-home .home-title-row {
+  margin: 0 0 0.35rem;
+}
+
+.tenant-home .page-title.home-title-row h1,
+.tenant-home .home-title-row h1 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.tenant-home .breadcrumbs {
+  margin-bottom: 0.5rem;
+}
+
+.tenant-home #home-message:empty {
+  display: none;
+  margin: 0;
+}
+
+.tenant-home #home-message:not(:empty) {
+  margin: 0 0 0.5rem;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0.35rem 0 0.75rem;
+  flex: 1 1 auto;
+  align-content: start;
+}
+
+.content-block.white:has(.tenant-home) {
+  padding-top: 0.75rem;
+  padding-bottom: 1rem;
+}
+
+.home-panel {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.15rem 0.85rem;
+  background: var(--color-light-grey);
+  min-height: 0;
+}
+
+.home-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.home-panel-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.home-panel-head .btn,
+.home-panel-head button {
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+}
+
+.home-pending h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.home-table-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.home-panel table.admin-table.home-static-table {
+  width: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.home-panel table.home-static-table th,
+.home-panel table.home-static-table td {
+  padding: 0.4rem 0.55rem;
+  vertical-align: middle;
+}
+
+.home-panel table.home-static-table td button {
+  margin: 0 0.15rem 0 0;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.home-panel table.home-static-table a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.home-empty {
+  margin: 0.25rem 0 0.75rem;
+  color: #667;
+}
+
+.home-panel-foot {
+  margin: 0.75rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid #c8d0d8;
+  font-size: 0.9rem;
+}
+
+.home-panel-foot a {
+  color: var(--color-dark-blue);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.home-org-details {
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .page-panel {
   margin: 1.25rem 0;
   padding: 1.25rem 1.5rem 1.5rem;
@@ -196,22 +358,35 @@ main.main-content {
 }
 
 .page-panel table.admin-table,
-.page-panel table.dataTable.admin-table {
+.page-panel table.dataTable.admin-table,
+table.admin-table {
   background: #fff;
   border: 1px solid #c8d0d8;
+  color: var(--color-dark-grey);
 }
 
-.page-panel table.admin-table thead th {
+.page-panel table.admin-table thead th,
+table.admin-table thead th {
   background: #eef1f4;
   border-bottom: 1px solid #c8d0d8;
+  color: var(--color-dark-blue);
 }
 
-.page-panel table.admin-table tbody tr:nth-child(even) {
+.page-panel table.admin-table tbody tr:nth-child(even),
+table.admin-table tbody tr:nth-child(even) {
   background: #f8f9fb;
 }
 
+.page-panel table.admin-table tbody tr:nth-child(even) button,
+table.admin-table tbody tr:nth-child(even) button {
+  background: var(--color-dark-blue);
+  color: #fff;
+}
+
 .page-panel table.admin-table tbody tr.clickable-row:hover,
-.page-panel table.admin-table tbody tr:hover {
+.page-panel table.admin-table tbody tr:hover,
+table.admin-table tbody tr.clickable-row:hover,
+table.admin-table tbody tr:hover {
   background: #e8eef8;
 }
 
@@ -746,12 +921,24 @@ table.admin-table td button {
   }
 }
 
+#share-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+#share-section h2 {
+  align-self: stretch;
+  text-align: left;
+}
+
 .share-card {
-  display: inline-flex;
+  display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  margin: 1rem 0;
+  margin: 1rem auto;
   padding: 1.25rem;
   background: #fff;
   border: 2px solid var(--color-light-grey);
@@ -770,6 +957,19 @@ table.admin-table td button {
   display: block;
   width: 220px !important;
   height: 220px !important;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.share-actions .btn,
+.share-actions button {
+  margin: 0;
 }
 
 .game-link {

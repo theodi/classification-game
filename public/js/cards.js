@@ -132,15 +132,32 @@ function featureRows(data, hidden) {
     }).join('');
 }
 
+/** City tone key matching chart series colours (NY blue / SF purple). */
+function cityTone(city) {
+    var name = String(city || '').toLowerCase();
+    if (name.indexOf('new york') !== -1 || name === 'ny') {
+        return 'ny';
+    }
+    if (name.indexOf('san francisco') !== -1 || name === 'sf') {
+        return 'sf';
+    }
+    return '';
+}
+window.cityTone = cityTone;
+
 function cardMarkup(data, count, color, type, idPrefix) {
     var cityOnly = type === 'test';
     var displayNum = (data.displayId != null && data.displayId !== '') ? data.displayId : count;
+    var tone = cityTone(data.city);
     var table = cityOnly
         ? ''
         : '<table class="' + color + '">' + featureRows(data, false) + '</table>';
     return '<card draggable="true" class="draggable drag-drop card-' + type +
         (cityOnly ? ' card-test--city-only' : '') +
-        '" id="' + idPrefix + count + '">' +
+        '" id="' + idPrefix + count + '"' +
+        (tone ? ' data-city-tone="' + tone + '"' : '') +
+        (data.city ? ' data-city="' + String(data.city).replace(/"/g, '&quot;') + '"' : '') +
+        '>' +
         '<div class="card-head"><h1 class="target">' + data.city + '</h1><h1 class="number">#' + displayNum + '</h1></div>' +
         '<image src="/img/house.png"></image>' +
         table +
@@ -1187,6 +1204,23 @@ function autoEvaluate() {
         vsMachine: { win: 0, draw: 0, lost: 0 },
         vsHybrid: { win: 0, draw: 0, lost: 0 }
     };
+    // Blank run cells so replay mirrors a live evaluation (scores fill in per run).
+    if (typeof resetEvalTutorialTable === 'function') {
+        resetEvalTutorialTable({ keepConfidences: true });
+    } else {
+        for (var clearN = 1; clearN <= 4; clearN++) {
+            ['user', 'stoopid-ai', 'hybrid', 'score'].forEach(function(kind) {
+                var el = document.getElementById('result' + clearN + '-' + kind);
+                if (el) el.innerHTML = '';
+            });
+        }
+    }
+    if (typeof setEvaluationStatusMessage === 'function') {
+        setEvaluationStatusMessage('');
+    }
+    if (typeof syncEvalCompactScore === 'function') {
+        syncEvalCompactScore('');
+    }
     var runs = [];
     for (var number = 1; number <= 4; number++) {
         var runCards = cardsForRun(number);

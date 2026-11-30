@@ -1,3 +1,10 @@
+/* Match chartjs box-plot city series (controller getColor) */
+:root {
+  --city-ny: #072589;
+  --city-sf: #993399;
+  --city-on-color: #ffffff;
+}
+
 button {
   width: 8em;
   height: 4em;
@@ -62,9 +69,10 @@ card {
 	border: 1px solid black;
 	background-color: white;
 	z-index: 1;
-	padding: 2px 0 4px;
+	padding: 0 0 4px;
 	box-sizing: border-box;
 	vertical-align: top;
+	overflow: hidden;
 }
 card h1 {
 	margin-top: 0px;
@@ -76,10 +84,23 @@ h1 {
 card .card-head {
 	display: flex;
 	justify-content: space-between;
-	align-items: baseline;
+	align-items: center;
 	flex: 0 0 auto;
 	width: 100%;
-	min-height: 1.15em;
+	/* Tall enough that stacked peeks (~24px) show the city colour band */
+	min-height: 24px;
+	box-sizing: border-box;
+	padding: 2px 0;
+	background-color: #e8ecf4;
+	color: #111;
+}
+card[data-city-tone="ny"] .card-head {
+	background-color: var(--city-ny);
+	color: var(--city-on-color);
+}
+card[data-city-tone="sf"] .card-head {
+	background-color: var(--city-sf);
+	color: var(--city-on-color);
 }
 card image,
 card img {
@@ -95,16 +116,37 @@ card img {
 	display: block;
 	font-size: 0.8em;
 	padding: 0 0 0 0.5em;
-	color: black;
+	color: inherit;
 	text-align: left;
+	font-weight: 700;
 }
 .number {
 	float: none;
 	position: static;
 	font-size: 0.8em;
 	padding: 0 0.5em 0 0;
-	color: black;
+	color: inherit;
 	text-align: right;
+	font-weight: 700;
+}
+
+/* Table view: shaded city cell only (same tones as cards / box plot) */
+#cardsTable td.city-cell {
+	font-weight: 700;
+}
+#cardsTable td.city-cell[data-city-tone="ny"],
+#cardsTable td.city-cell[data-city-tone="ny"].sorting_1,
+#cardsTable td.city-cell[data-city-tone="ny"].sorting_2,
+#cardsTable td.city-cell[data-city-tone="ny"].sorting_3 {
+	background-color: var(--city-ny) !important;
+	color: var(--city-on-color) !important;
+}
+#cardsTable td.city-cell[data-city-tone="sf"],
+#cardsTable td.city-cell[data-city-tone="sf"].sorting_1,
+#cardsTable td.city-cell[data-city-tone="sf"].sorting_2,
+#cardsTable td.city-cell[data-city-tone="sf"].sorting_3 {
+	background-color: var(--city-sf) !important;
+	color: var(--city-on-color) !important;
 }
 card table {
 	width: 100%;

@@ -321,6 +321,16 @@
           return (feature.prefix || '') + text + (feature.suffix || '');
         }
 
+        function cityToneForBrowse(city) {
+          if (typeof window.cityTone === 'function') {
+            return window.cityTone(city);
+          }
+          var name = String(city || '').toLowerCase();
+          if (name.indexOf('new york') !== -1 || name === 'ny') return 'ny';
+          if (name.indexOf('san francisco') !== -1 || name === 'sf') return 'sf';
+          return '';
+        }
+
         function renderBrowseCards(cardList) {
           var host = document.getElementById('browse-cards');
           if (!host) return;
@@ -330,7 +340,9 @@
               return '<tr><td class="attribute">' + feature.label + '</td><td class="value">' +
                 formatFeature(feature, data[feature.column]) + '</td></tr>';
             }).join('');
-            return '<card class="draggable" id="browse-' + data.index + '">' +
+            var tone = cityToneForBrowse(data.city);
+            return '<card class="draggable" id="browse-' + data.index + '"' +
+              (tone ? ' data-city-tone="' + tone + '"' : '') + '>' +
               '<div class="card-head"><h1 class="target">' + (data.city || '') + '</h1>' +
               '<h1 class="number">#' + data.index + '</h1></div>' +
               '<image src="/img/house.png"></image>' +

@@ -1,10 +1,10 @@
 <%- include('../../partials/header') %>
 <section class="content-block white">
   <div class="container">
-    <div class="page-title"><h1>Sessions — <span id="school-name"><%= typeof schoolName !== 'undefined' ? schoolName : id %></span></h1></div>
+    <div class="page-title"><h1>Sessions — <span id="tenant-name"><%= typeof tenantName !== 'undefined' ? tenantName : id %></span></h1></div>
     <p class="stack-row">
-      <a class="btn" href="/schools/<%= id %>#sessions-section">Back to school</a>
-      <a class="btn" href="/schools/<%= id %>/results">School leaderboard</a>
+      <a class="btn" href="/tenants/<%= id %>#sessions-section">Back to tenant</a>
+      <a class="btn" href="/tenants/<%= id %>/results">Organisation leaderboard</a>
     </p>
     <p id="message" class="message"><%= typeof msg !== 'undefined' ? msg : '' %></p>
     <section class="page-panel">
@@ -22,19 +22,19 @@
   </div>
 </section>
 <script>
-var schoolId = '<%= id %>';
+var tenantId = '<%= id %>';
 
-fetch('/schools/' + schoolId, { headers: { 'Accept': 'application/json' } })
+fetch('/tenants/' + tenantId, { headers: { 'Accept': 'application/json' } })
   .then(function(r) { return r.json(); })
-  .then(function(school) {
-    document.getElementById('school-name').textContent = school.name;
+  .then(function(tenant) {
+    document.getElementById('tenant-name').textContent = tenant.name;
   });
 
-fetch('/schools/' + schoolId + '/sessions', { headers: { 'Accept': 'application/json' } })
+fetch('/tenants/' + tenantId + '/sessions', { headers: { 'Accept': 'application/json' } })
   .then(function(r) { return r.json(); })
   .then(function(rows) {
     return Promise.all(rows.map(function(session) {
-      return fetch('/schools/' + schoolId + '/sessions/' + session._id + '/results', {
+      return fetch('/tenants/' + tenantId + '/sessions/' + session._id + '/results', {
         headers: { 'Accept': 'application/json' }
       }).then(function(r) { return r.json(); }).then(function(results) {
         session._resultCount = results.length;
@@ -48,7 +48,7 @@ fetch('/schools/' + schoolId + '/sessions', { headers: { 'Accept': 'application/
     rows.forEach(function(session) {
       var tr = document.createElement('tr');
       tr.className = 'clickable-row';
-      tr.dataset.href = '/schools/' + schoolId + '/sessions/' + session._id;
+      tr.dataset.href = '/tenants/' + tenantId + '/sessions/' + session._id;
       var created = '—';
       if (session.createdAt) {
         var date = new Date(session.createdAt);

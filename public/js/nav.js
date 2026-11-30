@@ -807,8 +807,8 @@ function setEvalFlowChrome(phase) {
 function beginEvaluationFlow() {
 	if (hasCompletedEvaluation()) {
 		setEvalFlowChrome('done');
-		return;
-	}
+                return;
+            }
 	resetEvalTutorialTable();
 	setEvalFlowChrome('team');
 }
@@ -977,8 +977,8 @@ function setPlayMode(mode, options) {
 					window.gameTree.showAllLeafCards();
 				}
 			}
-		}
-	} catch (err) {
+                }
+            } catch (err) {
 		console.log(err);
 	}
 	return true;
@@ -1080,9 +1080,9 @@ $(document).ready(function() {
 			if (targetId === 'charts' && !chartRendered) {
 				renderChart();
 				chartRendered = true;
-			}
-		});
-	});
+            }
+        });
+    });
 
 	document.querySelectorAll('[data-play-mode]').forEach(function(el) {
 		el.addEventListener('click', function(e) {

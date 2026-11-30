@@ -1,0 +1,52 @@
+<%- include('../../partials/header') %>
+<section class="content-block white">
+  <div class="container">
+    <%- include('../../partials/breadcrumbs', {
+      crumbs: (user && user.type === 'admin')
+        ? [
+            { label: 'Organisations', href: '/tenants' },
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + tenantId },
+            { label: 'Sessions' }
+          ]
+        : [
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Home', href: '/tenants/' + tenantId },
+            { label: 'Sessions' }
+          ]
+    }) %>
+    <div class="page-title"><h1>Sessions</h1></div>
+    <p id="sessions-message" class="message"></p>
+
+    <section class="page-panel" id="sessions-section">
+      <table class="admin-table" id="sessions-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Created</th>
+            <th>Results</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <div class="section-actions">
+        <button type="button" id="open-session-modal">Create session</button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<dialog id="session-modal" class="admin-modal">
+  <form method="dialog" id="create-session-form" class="admin-modal-card">
+    <h2>Create session</h2>
+    <label for="session-name">Session name</label>
+    <input type="text" id="session-name" name="name" required>
+    <p id="session-modal-message" class="message"></p>
+    <div class="form-actions">
+      <button type="submit" value="confirm">Create session</button>
+      <button type="submit" value="cancel" class="btn-secondary" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>window.TENANT_ID = '<%= tenantId %>';</script>
+<script src="/js/tenant-sessions.js"></script>
+<%- include('../../partials/footer') %>

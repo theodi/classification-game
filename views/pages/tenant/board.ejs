@@ -3,12 +3,12 @@
   <div class="container">
     <%- include('../../partials/breadcrumbs', {
       crumbs: [
-        { label: 'Schools', href: '/schools' },
-        { label: typeof schoolName !== 'undefined' ? schoolName : 'School', href: '/schools/' + id },
-        { label: 'School leaderboard' }
+        { label: 'Organisations', href: '/tenants' },
+        { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + id },
+        { label: 'Organisation leaderboard' }
       ]
     }) %>
-    <div class="page-title"><h1>School leaderboard</h1></div>
+    <div class="page-title"><h1>Organisation leaderboard</h1></div>
     <table class="admin-table" id="board-table">
       <thead><tr><th>Team</th><th>Score</th><th>Session</th></tr></thead>
       <tbody></tbody>
@@ -16,13 +16,14 @@
   </div>
 </section>
 <script>
-fetch('/schools/<%= id %>/results', { headers: { 'Accept': 'application/json' } })
+fetch('/tenants/<%= id %>/results', { headers: { 'Accept': 'application/json' } })
   .then(function(response) { return response.json(); })
   .then(function(rows) {
     var body = document.querySelector('#board-table tbody');
     rows.forEach(function(row) {
       var tr = document.createElement('tr');
-      tr.innerHTML = '<td>' + (row.playerName || '') + '</td><td>' + (row.score || '') + '</td><td>' + (row.sessionId || '') + '</td>';
+      var sessionLabel = row.sessionName || row.sessionId || '';
+      tr.innerHTML = '<td>' + (row.playerName || '') + '</td><td>' + (row.score || '') + '</td><td>' + sessionLabel + '</td>';
       body.appendChild(tr);
     });
     initAdminTable('#board-table', { order: [[1, 'desc']] });

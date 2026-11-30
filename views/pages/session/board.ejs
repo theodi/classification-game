@@ -11,9 +11,9 @@
 <section class="class-board">
   <%- include('../../partials/breadcrumbs', {
     crumbs: [
-      { label: 'Schools', href: '/schools' },
-      { label: typeof schoolName !== 'undefined' ? schoolName : 'School', href: '/schools/' + id },
-      { label: 'Session', href: '/schools/' + id + '/sessions/' + sessionId },
+      { label: 'Organisations', href: '/tenants' },
+      { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + id },
+      { label: 'Session', href: '/tenants/' + id + '/sessions/' + sessionId },
       { label: 'Class board' }
     ]
   }) %>
@@ -24,7 +24,7 @@
   </table>
 </section>
 <script>
-  var resultsUrl = '/schools/<%= id %>/sessions/<%= sessionId %>/results';
+  var resultsUrl = '/tenants/<%= id %>/sessions/<%= sessionId %>/results';
   function gap(result) {
     if (!result.result || !result.confidences) return '';
     var scores = [1, 2, 3, 4].map(function(n) {

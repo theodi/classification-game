@@ -3,8 +3,8 @@
   <div class="container">
     <%- include('../../partials/breadcrumbs', {
       crumbs: [
-        { label: 'Schools', href: '/schools' },
-        { label: typeof schoolName !== 'undefined' ? schoolName : 'School', href: '/schools/' + id },
+        { label: 'Organisations', href: '/tenants' },
+        { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + id },
         { label: 'Edit session' }
       ]
     }) %>
@@ -25,9 +25,9 @@
   </div>
 </section>
 <script>
-var schoolId = '<%= id %>';
+var tenantId = '<%= id %>';
 var sessionId = '<%= sessionId %>';
-fetch('/schools/' + schoolId + '/sessions/' + sessionId, { headers: { 'Accept': 'application/json' } })
+fetch('/tenants/' + tenantId + '/sessions/' + sessionId, { headers: { 'Accept': 'application/json' } })
   .then(function(r) { return r.json(); })
   .then(function(data) {
     document.getElementById('name').value = data.name || '';
@@ -40,7 +40,7 @@ fetch('/schools/' + schoolId + '/sessions/' + sessionId, { headers: { 'Accept': 
   });
 document.getElementById('lform').addEventListener('submit', function(e) {
   e.preventDefault();
-  fetch('/schools/' + schoolId + '/sessions/' + sessionId, {
+  fetch('/tenants/' + tenantId + '/sessions/' + sessionId, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
     body: JSON.stringify({ name: document.getElementById('name').value })

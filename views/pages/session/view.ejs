@@ -8,12 +8,12 @@
   <div class="container">
     <%- include('../../partials/breadcrumbs', {
       crumbs: [
-        { label: 'Schools', href: '/schools' },
-        { label: typeof schoolName !== 'undefined' ? schoolName : 'School', href: '/schools/' + id },
+        { label: 'Organisations', href: '/tenants' },
+        { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + id },
         { label: typeof pageTitle !== 'undefined' ? pageTitle : 'Session' }
       ],
       breadcrumbActions: [
-        { label: 'Class board', href: '/schools/' + id + '/sessions/' + sessionId + '/board' }
+        { label: 'Class board', href: '/tenants/' + id + '/sessions/' + sessionId + '/board' }
       ]
     }) %>
     <div class="page-title"><h1 id="session-heading">Session</h1></div>
@@ -36,10 +36,11 @@
         <h2>Share game link</h2>
         <div class="share-card">
           <div id="game-qr" class="game-qr" aria-label="QR code for game link"></div>
-          <button type="button" id="game-link" class="game-link" title="Click to copy"></button>
-        </div>
-        <div class="section-actions">
-          <button type="button" id="open-invite-modal">Send link</button>
+          <div class="share-actions">
+            <a class="btn" id="open-game-link" href="#" target="_blank" rel="noopener noreferrer">Open link</a>
+            <button type="button" id="copy-game-link">Copy link</button>
+            <button type="button" id="open-invite-modal">Send link</button>
+          </div>
         </div>
       </section>
     </div>
@@ -89,7 +90,7 @@
     <h2>Send game link</h2>
     <p>Enter one or more email addresses, separated by commas or new lines.</p>
     <label for="invite-emails">Email addresses</label>
-    <textarea id="invite-emails" rows="6" required placeholder="student1@school.edu&#10;student2@school.edu"></textarea>
+    <textarea id="invite-emails" rows="6" required placeholder="user1@example.org&#10;user2@example.org"></textarea>
     <p id="invite-message" class="message"></p>
     <div class="form-actions">
       <button type="submit" value="confirm">Send link</button>
@@ -121,7 +122,7 @@
 </dialog>
 
 <script>
-  window.SCHOOL_ID = '<%= id %>';
+  window.TENANT_ID = '<%= id %>';
   window.SESSION_ID = '<%= sessionId %>';
 </script>
 <script src="/js/tree-score.js"></script>

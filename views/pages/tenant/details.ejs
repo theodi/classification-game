@@ -1,0 +1,56 @@
+<%- include('../../partials/header') %>
+<section class="content-block white">
+  <div class="container">
+    <%- include('../../partials/breadcrumbs', {
+      crumbs: (user && user.type === 'admin')
+        ? [
+            { label: 'Organisations', href: '/tenants' },
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + tenantId },
+            { label: 'Details' }
+          ]
+        : [
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Home', href: '/tenants/' + tenantId },
+            { label: 'Organisation' }
+          ]
+    }) %>
+    <div class="page-title"><h1 id="tenant-heading"><%= typeof tenantName !== 'undefined' ? tenantName : 'Organisation' %></h1></div>
+    <p id="details-message" class="message"></p>
+
+    <section class="page-panel" id="details-section">
+      <h2>Organisation details</h2>
+      <% if (user && user.type === 'admin') { %>
+        <form id="tenant-form" class="detail-form">
+          <label for="name">Organisation name</label>
+          <input id="name" name="name" required>
+          <label for="domain">Email domain</label>
+          <input id="domain" name="domain" required>
+          <label for="expiresAt">Expiry date</label>
+          <input id="expiresAt" name="expiresAt" type="date" required>
+          <p id="expiry-status" class="message"></p>
+          <div class="form-actions">
+            <button type="submit">Save details</button>
+          </div>
+        </form>
+      <% } else { %>
+        <dl class="detail-list">
+          <dt>Name</dt><dd id="detail-name"></dd>
+          <dt>Domain</dt><dd id="detail-domain"></dd>
+          <dt>Expires</dt><dd id="detail-expires"></dd>
+        </dl>
+      <% } %>
+    </section>
+
+    <% if (user && user.type === 'admin') { %>
+      <section class="page-panel danger-zone" id="danger-section">
+        <h2>Danger zone</h2>
+        <p>Deleting an organisation cannot be undone. Remove users and sessions first if required.</p>
+        <div class="section-actions">
+          <button type="button" id="delete-tenant">Delete organisation</button>
+        </div>
+      </section>
+    <% } %>
+  </div>
+</section>
+<script>window.TENANT_ID = '<%= tenantId %>'; window.IS_ADMIN = <%= user && user.type === 'admin' ? 'true' : 'false' %>;</script>
+<script src="/js/tenant-details.js"></script>
+<%- include('../../partials/footer') %>

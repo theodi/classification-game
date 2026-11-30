@@ -40,11 +40,9 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 const accounts = require('./lib/accounts');
-const schools = require('./lib/schools');
 const tenants = require('./lib/tenants');
 const groups = require('./lib/groups');
 const access = require('./routes/access');
-const schoolRoutes = require('./routes/schools');
 const tenantRoutes = require('./routes/tenants');
 
 function currentAccount(req) {
@@ -81,20 +79,20 @@ function unauthorised(res) {
   return res.status(401).render("errors/401");
 }
 
-function schoolExpired(res) {
-  res.locals.pageTitle = 'School access expired';
-  return res.status(403).render('pages/school/expired');
+function organisationExpired(res) {
+  res.locals.pageTitle = 'Organisation access expired';
+  return res.status(403).render('pages/tenant/expired');
 }
 
-async function loadUsableSchool(account, schoolId) {
-  if (!schoolId) {
+async function loadUsableTenant(account, tenantId) {
+  if (!tenantId) {
     return null;
   }
-  const school = await schools.findById(dbo, schoolId);
-  if (!school || !schools.canUseSchool(account, school)) {
+  const tenant = await tenants.findById(dbo, tenantId);
+  if (!tenant || !tenants.canUseTenant(account, tenant)) {
     return null;
   }
-  return school;
+  return tenant;
 }
 
 function buildGameApi(options) {
@@ -104,9 +102,6 @@ function buildGameApi(options) {
   const manageSession = selfpaced
     ? '/tenants'
     : '/tenants/' + tenantId + '/sessions/' + sessionId;
-  const legacyManage = selfpaced
-    ? '/schools'
-    : '/schools/' + tenantId + '/sessions/' + sessionId;
   return {
     tenantId: tenantId,
     sessionId: sessionId === 'selfpaced' ? '' : sessionId,
@@ -115,13 +110,8 @@ function buildGameApi(options) {
     publicResults: selfpaced ? '' : '/public/results?tenantId=' + encodeURIComponent(tenantId),
     sessionMeta: selfpaced ? '' : '/tenants/' + tenantId + '/sessions/' + sessionId,
     manageSession: manageSession,
-    legacyManageSession: legacyManage,
     postResult: '/result',
-    newGroupEntry: selfpaced ? '' : '/game/' + sessionId + '?entry=1&resetEval=1',
-    // Compatibility aliases used by older clients during the schools→tenants cutover
-    legacySessionResults: selfpaced ? '' : '/schools/' + tenantId + '/sessions/' + sessionId + '/results',
-    legacyOrganisationResults: selfpaced ? '' : '/schools/' + tenantId + '/results',
-    legacyPublicResults: selfpaced ? '' : '/schools/' + tenantId + '/public-results'
+    newGroupEntry: selfpaced ? '' : '/game/' + sessionId + '?entry=1&resetEval=1'
   };
 }
 
@@ -143,8 +133,7 @@ function gameView(options) {
     gameApi: buildGameApi({
       sessionId: options.sessionId,
       leaderboardId: leaderboardId,
-      tenantId: leaderboardId,
-      schoolId: leaderboardId
+      tenantId: leaderboardId
     })
   };
 }
@@ -153,7 +142,7 @@ function renderGame(req, res, data, options) {
   options = options || {};
   const entryMode = !!options.entryMode;
   const isTutor = !!options.isTutor;
-  const tenantId = tenants.sessionTenantId(data) || schools.sessionSchoolId(data);
+  const tenantId = tenants.sessionTenantId(data) || tenants.sessionTenantId(data);
   res.render('pages/game', gameView({
     sessionId: data._id,
     leaderboardId: tenantId,
@@ -168,16 +157,16 @@ function renderGame(req, res, data, options) {
   }));
 }
 
-async function sessionSchoolActive(sessionDoc) {
-  const schoolId = schools.sessionSchoolId(sessionDoc);
-  if (!schoolId) {
+async function sessionTenantActive(sessionDoc) {
+  const tenantId = tenants.sessionTenantId(sessionDoc);
+  if (!tenantId) {
     return null;
   }
-  const school = await schools.findById(dbo, schoolId);
-  if (!school || schools.isSchoolExpired(school)) {
+  const tenant = await tenants.findById(dbo, tenantId);
+  if (!tenant || tenants.isExpired(tenant)) {
     return null;
   }
-  return school;
+  return tenant;
 }
 
 app.get('/', async function(req, res) {
@@ -186,22 +175,24 @@ app.get('/', async function(req, res) {
     return res.redirect('/login');
   }
   if (account.type === 'admin') {
-    return res.redirect('/schools');
+    return res.redirect('/tenants');
   }
   if (account.type === 'teacher') {
-    if (account.schoolId) {
-      const school = await schools.findById(dbo, account.schoolId);
-      if (!school || schools.isSchoolExpired(school)) {
-        return schoolExpired(res);
+    const tenantId = tenants.accountTenantId(account);
+    if (tenantId) {
+      const tenant = await tenants.findById(dbo, tenantId);
+      if (!tenant || tenants.isExpired(tenant)) {
+        return organisationExpired(res);
       }
-      return res.redirect('/schools/' + account.schoolId);
+      return res.redirect('/tenants/' + tenantId);
     }
-    return res.redirect('/schools');
+    return res.redirect('/tenants');
   }
-  if (account.schoolId) {
-    const school = await schools.findById(dbo, account.schoolId);
-    if (!school || schools.isSchoolExpired(school)) {
-      return schoolExpired(res);
+  const tenantId = tenants.accountTenantId(account);
+  if (tenantId) {
+    const tenant = await tenants.findById(dbo, tenantId);
+    if (!tenant || tenants.isExpired(tenant)) {
+      return organisationExpired(res);
     }
   }
   return res.redirect('/play');
@@ -209,7 +200,6 @@ app.get('/', async function(req, res) {
 
 access.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
 tenantRoutes.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
-schoolRoutes.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
 
 app.use('/private', ensureAuthenticated);
 app.use('/private', express.static(__dirname + '/private'));
@@ -224,10 +214,10 @@ app.get('/play', async function(req, res) {
   if (!account) {
     return res.redirect('/login');
   }
-  if (account.schoolId && account.type !== 'admin') {
-    const school = await schools.findById(dbo, account.schoolId);
-    if (!school || schools.isSchoolExpired(school)) {
-      return schoolExpired(res);
+  if (tenants.accountTenantId(account) && account.type !== 'admin') {
+    const tenant = await tenants.findById(dbo, tenants.accountTenantId(account));
+    if (!tenant || tenants.isExpired(tenant)) {
+      return organisationExpired(res);
     }
   }
   res.render('pages/game', gameView({
@@ -253,13 +243,13 @@ app.get('/game/:id', async function(req, res) {
     if (!data) {
       return res.status(404).render('errors/404');
     }
-    const school = await sessionSchoolActive(data);
-    if (!school) {
-      return schoolExpired(res);
+    const tenant = await sessionTenantActive(data);
+    if (!tenant) {
+      return organisationExpired(res);
     }
     if (entryMode) {
       const account = currentAccount(req);
-      if (!schools.canUseSchool(account, school)) {
+      if (!tenants.canUseTenant(account, tenant)) {
         return unauthorised(res);
       }
     }
@@ -290,9 +280,9 @@ app.get('/game/:id/result', async function(req, res) {
   if (!sessionDoc) {
     return res.status(403).json({ error: 'Forbidden' });
   }
-  const school = await loadUsableSchool(currentAccount(req), schools.sessionSchoolId(sessionDoc));
-  if (!school) {
-    return res.status(403).json({ error: schools.EXPIRED_MESSAGE });
+  const tenant = await loadUsableTenant(currentAccount(req), tenants.sessionTenantId(sessionDoc));
+  if (!tenant) {
+    return res.status(403).json({ error: tenants.EXPIRED_MESSAGE });
   }
   const data = await dbo.getDb().collection('Results').findOne({
     sessionId: req.params.id,
@@ -306,67 +296,47 @@ app.get('/browse', function(req, res) {
   res.render('pages/browse', { embed: req.query.embed === '1' || req.query.embed === 'true' });
 });
 
-app.get('/schools/:id/public-results', async function(req, res) {
-  if (!isTeacher(req)) {
-    return res.status(401).json({ error: 'Sign in as a teacher required' });
-  }
-  const school = await loadUsableSchool(currentAccount(req), req.params.id);
-  if (!school) {
-    return res.status(403).json({ error: schools.EXPIRED_MESSAGE });
-  }
-  const sessions = await dbo.getDb().collection('Sessions').find({
-    $or: [{ schoolId: String(req.params.id) }, { leaderboardId: String(req.params.id) }],
-    hidePublic: 'off'
-  }).toArray();
-  const sessionIds = sessions.map(function(row) { return String(row._id); });
-  const results = await dbo.getDb().collection('Results').find({
-    sessionId: { $in: sessionIds }
-  }).project({
-    id: 1, score: 1, _id: 0, confidences: 1, result: 1, vsHybrid: 1, vsMachine: 1, attempt: 1, playerName: 1
-  }).sort({ score: -1 }).toArray();
-  return res.json(results);
-});
 
-/* Legacy leaderboard URLs → schools */
+/* Legacy leaderboard URLs → tenants */
 app.get('/leaderboards', function(req, res) {
-  return res.redirect('/schools');
+  return res.redirect('/tenants');
 });
 app.get('/leaderboard/create', function(req, res) {
-  return res.redirect('/schools/new');
+  return res.redirect('/tenants/new');
 });
 app.get('/leaderboard/all/results', function(req, res) {
   const account = currentAccount(req);
-  if (account && account.schoolId) {
-    return res.redirect(307, '/schools/' + account.schoolId + '/public-results');
+  if (account && tenants.accountTenantId(account)) {
+    return res.redirect(307, '/public/results?tenantId=' + encodeURIComponent(tenants.accountTenantId(account)));
   }
-  return res.status(404).json({ error: 'No school context' });
+  return res.status(404).json({ error: 'No organisation context' });
 });
 app.get('/leaderboard/:id/results', function(req, res) {
-  return res.redirect(307, '/schools/' + req.params.id + '/results');
+  return res.redirect(307, '/tenants/' + req.params.id + '/results');
 });
 app.get('/leaderboard/:id/:sessionId/results', function(req, res) {
-  return res.redirect(307, '/schools/' + req.params.id + '/sessions/' + req.params.sessionId + '/results');
+  return res.redirect(307, '/tenants/' + req.params.id + '/sessions/' + req.params.sessionId + '/results');
 });
 app.get('/leaderboard/:id/sessions', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/sessions');
+  return res.redirect('/tenants/' + req.params.id + '/sessions');
 });
 app.get('/leaderboard/:id/session/create', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/sessions/new');
+  return res.redirect('/tenants/' + req.params.id + '/sessions/new');
 });
 app.get('/leaderboard/:id/:sessionId/board', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/sessions/' + req.params.sessionId + '/board');
+  return res.redirect('/tenants/' + req.params.id + '/sessions/' + req.params.sessionId + '/board');
 });
 app.get('/leaderboard/:id/:sessionId/edit', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/sessions/' + req.params.sessionId + '/edit');
+  return res.redirect('/tenants/' + req.params.id + '/sessions/' + req.params.sessionId + '/edit');
 });
 app.get('/leaderboard/:id/:sessionId', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/sessions/' + req.params.sessionId);
+  return res.redirect('/tenants/' + req.params.id + '/sessions/' + req.params.sessionId);
 });
 app.get('/leaderboard/:id/edit', function(req, res) {
-  return res.redirect('/schools/' + req.params.id + '/edit');
+  return res.redirect('/tenants/' + req.params.id + '/edit');
 });
 app.get('/leaderboard/:id', function(req, res) {
-  return res.redirect('/schools/' + req.params.id);
+  return res.redirect('/tenants/' + req.params.id);
 });
 
 app.get('/result/:resultId', function(req, res) {
@@ -399,7 +369,7 @@ app.get('/result/:resultId/tree', function(req, res) {
         }
         function renderReplay(lbdata) {
           var tenantId = lbdata
-            ? (tenants.sessionTenantId(lbdata) || schools.sessionSchoolId(lbdata))
+            ? (tenants.sessionTenantId(lbdata) || tenants.sessionTenantId(lbdata))
             : '';
           res.render('pages/game', gameView({
             sessionId: data.sessionId,
@@ -449,10 +419,10 @@ app.post('/result', async function(req, res) {
     if (!account) {
       return res.status(401).send("Sign in required");
     }
-    if (account.schoolId && account.type !== 'admin') {
-      const school = await schools.findById(dbo, account.schoolId);
-      if (!school || schools.isSchoolExpired(school)) {
-        return res.status(403).send(schools.EXPIRED_MESSAGE);
+    if (tenants.accountTenantId(account) && account.type !== 'admin') {
+      const tenant = await tenants.findById(dbo, tenants.accountTenantId(account));
+      if (!tenant || tenants.isExpired(tenant)) {
+        return res.status(403).send(tenants.EXPIRED_MESSAGE);
       }
     }
   } else {
@@ -463,9 +433,9 @@ app.post('/result', async function(req, res) {
     if (!sessionDoc) {
       return res.status(403).send("Result not accepted");
     }
-    const school = await sessionSchoolActive(sessionDoc);
-    if (!school) {
-      return res.status(403).send(schools.EXPIRED_MESSAGE);
+    const tenant = await sessionTenantActive(sessionDoc);
+    if (!tenant) {
+      return res.status(403).send(tenants.EXPIRED_MESSAGE);
     }
   }
   const result = {
@@ -500,17 +470,24 @@ app.post('/result', async function(req, res) {
     });
 });
 
-app.get('/profile', function(req, res) {
-  if (!currentAccount(req)) {
+app.get('/profile', async function(req, res) {
+  const account = currentAccount(req);
+  if (!account) {
     return res.redirect('/login');
   }
+  if (account.type === 'teacher') {
+    const tenantId = tenants.accountTenantId(account);
+    if (tenantId) {
+      return res.redirect('/tenants/' + tenantId + '/details');
+    }
+  }
   res.locals.pageTitle = 'Profile';
+  res.locals.tenant = null;
+  if (tenants.accountTenantId(account)) {
+    const tenant = await tenants.findById(dbo, tenants.accountTenantId(account));
+    res.locals.tenant = tenant ? tenants.publicTenant(tenant) : null;
+  }
   res.render('pages/profile');
-});
-
-app.get('/help', function(req, res) {
-  res.locals.pageTitle = 'Help';
-  res.render('pages/help');
 });
 
 app.get('*', function(req, res) {

@@ -3,9 +3,9 @@
   <div class="container">
     <%- include('../../partials/breadcrumbs', {
       crumbs: [
-        { label: 'Schools', href: '/schools' },
-        { label: typeof schoolName !== 'undefined' ? schoolName : 'School', href: '/schools/' + id },
-        { label: typeof sessionName !== 'undefined' ? sessionName : 'Session', href: '/schools/' + id + '/sessions/' + sessionId },
+        { label: 'Tenants', href: '/tenants' },
+        { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + id },
+        { label: typeof sessionName !== 'undefined' ? sessionName : 'Session', href: '/tenants/' + id + '/sessions/' + sessionId },
         { label: 'Add group submission' }
       ]
     }) %>
@@ -31,13 +31,13 @@
         <button type="button" id="load-sample">Load sample tree</button>
         <button type="button" id="check-tree">Check tree</button>
         <button type="button" id="save-tree">Save and evaluate</button>
-        <a class="btn btn-secondary" href="/schools/<%= id %>/sessions/<%= sessionId %>">Cancel</a>
+        <a class="btn btn-secondary" href="/tenants/<%= id %>/sessions/<%= sessionId %>">Cancel</a>
       </div>
     </section>
   </div>
 </section>
 <script>
-  window.SCHOOL_ID = '<%= id %>';
+  window.TENANT_ID = '<%= id %>';
   window.SESSION_ID = '<%= sessionId %>';
   window.EVAL_SET_ID = <%- JSON.stringify(typeof evalSetId !== 'undefined' ? evalSetId : '') %>;
 </script>

@@ -313,7 +313,7 @@ document.getElementById('save-tree').addEventListener('click', function() {
         throw new Error(text || 'Could not save result');
       });
     }
-    window.location = '/schools/' + window.SCHOOL_ID + '/sessions/' + window.SESSION_ID;
+    window.location = '/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID;
   }).catch(function(err) {
     message('submit-message', err.message);
   });

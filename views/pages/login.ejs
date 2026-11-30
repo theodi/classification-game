@@ -3,6 +3,22 @@
   <div class="container">
     <div class="page-title"><h1>Sign in</h1></div>
     <div class="infobox">
+      <% if (typeof loginError !== 'undefined' && loginError === 'odi-only') { %>
+        <p class="message">Google sign-in is for @theodi.org accounts. Use email for other organisations.</p>
+      <% } else if (typeof loginError !== 'undefined' && loginError) { %>
+        <p class="message">Google sign-in failed. Try again or use an email code.</p>
+      <% } %>
+
+      <% if (typeof googleSignIn !== 'undefined' && googleSignIn) { %>
+        <p>ODI staff can sign in with Google.</p>
+        <p class="login-google">
+          <a href="/auth/google" aria-label="Sign in with Google">
+            <img src="/images/sign-in-with-google.png" width="250" height="54" alt="Sign in with Google">
+          </a>
+        </p>
+        <p class="login-divider">or</p>
+      <% } %>
+
       <p>Enter your email. We will send a 6-digit code. There is no password.</p>
       <form id="email-form">
         <label for="email">Email</label>

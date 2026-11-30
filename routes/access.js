@@ -1,4 +1,18 @@
+const passport = require('passport');
+const GoogleStrategy = require('passport-google-oauth').OAuth2Strategy;
 const accounts = require('../lib/accounts');
+
+function googleConfigured() {
+  return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
+function googleCallbackUrl() {
+  if (process.env.GOOGLE_CALLBACK_URL) {
+    return process.env.GOOGLE_CALLBACK_URL;
+  }
+  const host = process.env.HOST || 'localhost';
+  return 'http://' + host + '/auth/google/callback';
+}
 
 function register(app, deps) {
   const dbo = deps.dbo;
@@ -19,11 +33,65 @@ function register(app, deps) {
     return res.status(401).render('errors/401');
   }
 
+  app.use(passport.initialize());
+
+  if (googleConfigured()) {
+    passport.use(new GoogleStrategy({
+      clientID: process.env.GOOGLE_CLIENT_ID,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+      callbackURL: googleCallbackUrl()
+    }, function(accessToken, refreshToken, profile, done) {
+      return done(null, profile);
+    }));
+
+    app.get('/auth/google',
+      passport.authenticate('google', {
+        scope: ['profile', 'email'],
+        prompt: 'select_account',
+        session: false
+      })
+    );
+
+    app.get('/auth/google/callback',
+      passport.authenticate('google', { failureRedirect: '/login?error=google', session: false }),
+      async function(req, res) {
+        try {
+          const raw = req.user && req.user.emails && req.user.emails[0] && req.user.emails[0].value;
+          const email = accounts.normalEmail(raw);
+          if (!accounts.isOdiEmail(email)) {
+            return res.redirect('/login?error=odi-only');
+          }
+          const account = await accounts.ensureOdiAdmin(dbo, email);
+          if (!account || account.status !== 'active') {
+            return res.redirect('/login?error=google');
+          }
+          req.session.regenerate(function(err) {
+            if (err) {
+              return res.redirect('/login?error=google');
+            }
+            req.session.account = accounts.sessionAccount(account);
+            req.session.save(function(saveErr) {
+              if (saveErr) {
+                return res.redirect('/login?error=google');
+              }
+              return res.redirect('/');
+            });
+          });
+        } catch (error) {
+          console.error(error);
+          return res.redirect('/login?error=google');
+        }
+      }
+    );
+  }
+
   app.get('/login', function(req, res) {
     if (deps.currentAccount(req)) {
       return res.redirect('/');
     }
     res.locals.pageTitle = 'Sign in';
+    res.locals.googleSignIn = googleConfigured();
+    res.locals.loginError = typeof req.query.error === 'string' ? req.query.error : '';
     res.render('pages/login');
   });
 
@@ -59,7 +127,7 @@ function register(app, deps) {
     try {
       account = await accounts.checkCode(dbo, email, code);
     } catch (error) {
-      if (error.code === 'SCHOOL_EXPIRED') {
+      if (error.code === 'TENANT_EXPIRED') {
         return res.status(403).json({ error: error.message });
       }
       throw error;
@@ -105,70 +173,21 @@ function register(app, deps) {
 
   app.get('/account-requests', adminOnly, async function(req, res) {
     if (!deps.wantsJson(req)) {
-      return res.redirect('/accounts');
+      return res.redirect('/tenants');
     }
-    const pending = await dbo.getDb().collection('accounts').find({ status: 'pending' }).sort({ createdAt: 1 }).toArray();
+    // Unassigned only — tenant-scoped requests live under /tenants/:id/requests
+    const pending = await dbo.getDb().collection('accounts').find({
+      status: 'pending',
+      $and: [
+        { $or: [{ schoolId: { $exists: false } }, { schoolId: null }, { schoolId: '' }] },
+        { $or: [{ tenantId: { $exists: false } }, { tenantId: null }, { tenantId: '' }] }
+      ]
+    }).sort({ createdAt: 1 }).toArray();
     res.json(pending.map(accounts.publicAccount));
   });
 
-  app.patch('/account-requests/:id', adminOnly, async function(req, res) {
-    const decision = req.body.decision;
-    const type = req.body.type === 'teacher' || req.body.type === 'selfpaced' || req.body.type === 'admin' ? req.body.type : null;
-    if (decision !== 'approve' && decision !== 'reject') {
-      return res.status(400).json({ error: 'Choose approve or reject' });
-    }
-    if (decision === 'approve' && !type) {
-      return res.status(400).json({ error: 'Choose an account type' });
-    }
-    const result = await dbo.getDb().collection('accounts').updateOne(
-      { _id: new ObjectId(req.params.id), status: 'pending' },
-      {
-        $set: {
-          status: decision === 'approve' ? 'active' : 'disabled',
-          type: decision === 'approve' ? type : 'selfpaced',
-          decidedAt: new Date(),
-          decidedBy: deps.currentAccount(req).email
-        }
-      }
-    );
-    if (!result.matchedCount) {
-      return res.status(404).json({ error: 'Request not found' });
-    }
-    res.json({ ok: true });
-  });
-
-  app.get('/accounts', adminOnly, async function(req, res) {
-    if (!deps.wantsJson(req)) {
-      res.locals.pageTitle = 'Accounts';
-      return res.render('pages/accounts');
-    }
-    const rows = await dbo.getDb().collection('accounts').find({}).sort({ createdAt: -1 }).toArray();
-    res.json(rows.map(accounts.publicAccount));
-  });
-
-  app.patch('/accounts/:id', adminOnly, async function(req, res) {
-    const type = req.body.type;
-    const status = req.body.status;
-    const update = {};
-    if (type === 'admin' || type === 'teacher' || type === 'selfpaced') {
-      update.type = type;
-    }
-    if (status === 'active' || status === 'disabled' || status === 'pending') {
-      update.status = status;
-    }
-    if (!Object.keys(update).length) {
-      return res.status(400).json({ error: 'Nothing to change' });
-    }
-    update.decidedAt = new Date();
-    update.decidedBy = deps.currentAccount(req).email;
-    const result = await dbo.getDb().collection('accounts').updateOne(
-      { _id: new ObjectId(req.params.id) },
-      { $set: update }
-    );
-    if (!result.matchedCount) {
-      return res.status(404).json({ error: 'Account not found' });
-    }
-    res.json({ ok: true });
+  app.get('/accounts', adminOnly, function(req, res) {
+    return res.redirect('/tenants');
   });
 }
 

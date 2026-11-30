@@ -1,7 +1,7 @@
 /* Decision tree functions */
 var lockPlayerName = false;
 function onchange() {
-	saveData();
+	    saveData();
 }
 
 function saveData() {
@@ -55,7 +55,7 @@ function saveResult() {
 		return null;
 	}
 	try {
-		storage = JSON.parse(window.localStorage.getItem(sessionId) || '{}');
+	storage = JSON.parse(window.localStorage.getItem(sessionId) || '{}');
 	} catch (err) {
 		storage = storage || {};
 	}
@@ -95,15 +95,13 @@ function saveResult() {
 	delete result.result.vsHybrid;
 
 	// Keep a local copy so the in-game session board can show this score
-	// even when the teacher-only leaderboard APIs are unavailable.
+	// even when leaderboard APIs are briefly unavailable.
 	storage.results.push(result);
 	storage.playerName = result.playerName;
 	window.localStorage.setItem(sessionId, JSON.stringify(storage));
 
-	if (isTutor && (typeof entryMode === 'undefined' || !entryMode)) {
-		console.log("Not posting result to server, tutor view only");
-		return result;
-	}
+	// Always persist completed evaluations (including teachers). Replay-only
+	// views never call saveResult(), so they will not hit this path.
 	sendResult(result);
 	return result;
 }
@@ -382,7 +380,7 @@ function indexesFromDropzone(path) {
 
 function browseCluster(cluster, event) {
 	if (event && event.preventDefault) {
-		event.preventDefault();
+	event.preventDefault();
 	}
 	if (typeof currentPlayMode !== 'undefined' && currentPlayMode === 'test') {
 		return;
@@ -748,9 +746,9 @@ function updatePredictions() {
 		predictions = Object.assign({}, predictions, tree.predictions || {});
 	}
 	if (typeof cards !== 'undefined' && cards.trainingSet) {
-		updateConfidence(cards.trainingSet);
+    updateConfidence(cards.trainingSet);
 	}
-	saveData();
+    saveData();
 }
 function addBranch(branch) {
 	$('.'+branch).show();
@@ -833,16 +831,16 @@ function renderLeaderboard(data, prefix) {
     var userClass = '';
     if (rows[i].score != currentScore) {
       currentScore = rows[i].score;
-      rank = rank + 1;
-    }
-    try {
+  		rank = rank + 1;
+  	}
+  	try {
       for (var j = 0; j < storage.results.length; j++) {
         if (storage.results[j].id == rows[i].id) {
           userClass = 'user';
           rows[i].playerName = storage.playerName;
-        }
-      }
-    } catch (err) {}
+  			}
+  		}
+  	} catch (err) {}
     if (rows[i].playerName) {
       var displayName = rows[i].playerName.substring(0, 16);
       if (isTutor) {
@@ -851,7 +849,7 @@ function renderLeaderboard(data, prefix) {
       $('#' + prefix + '-leaderboard-body').append(
         '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + rows[i].attempt + '</td><td>' + displayName + '</td><td>' + rows[i].score + '</td></tr>'
       );
-    } else {
+  	} else {
       $('#' + prefix + '-leaderboard-body').append(
         '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + rows[i].attempt + '</td><td>' + String(rows[i].id).substring(0, 10) + '</td><td>' + rows[i].score + '</td></tr>'
       );
@@ -1377,7 +1375,7 @@ function fillSessionLeaderboardName() {
 	if (!isTeacherView || !leaderboardId || !sessionId || sessionId === 'selfpaced') {
 		return;
 	}
-	var metaUrl = gameApiUrl('sessionMeta', '/schools/' + leaderboardId + '/sessions/' + sessionId);
+	var metaUrl = gameApiUrl('sessionMeta', '/tenants/' + leaderboardId + '/sessions/' + sessionId);
 	if (!metaUrl) {
 		return;
 	}
@@ -1402,15 +1400,15 @@ function loadLeaderboards() {
 	$('#public-leaderboard-body').html('');
 	var sessionResultsUrl = gameApiUrl(
 		'sessionResults',
-		'/schools/' + leaderboardId + '/sessions/' + sessionId + '/results'
+		'/tenants/' + leaderboardId + '/sessions/' + sessionId + '/results'
 	);
 	var organisationResultsUrl = gameApiUrl(
 		'organisationResults',
-		'/schools/' + leaderboardId + '/results'
+		'/tenants/' + leaderboardId + '/results'
 	);
 	var publicResultsUrl = gameApiUrl(
 		'publicResults',
-		'/schools/' + leaderboardId + '/public-results'
+		'/public/results?tenantId=' + encodeURIComponent(leaderboardId)
 	);
 	if (sessionResultsUrl) {
 		$.getJSON(sessionResultsUrl)
@@ -1419,19 +1417,7 @@ function loadLeaderboards() {
 				renderSessionLeaderboardPending();
 			})
 			.fail(function() {
-				var legacy = gameApiUrl('legacySessionResults');
-				if (legacy && legacy !== sessionResultsUrl) {
-					$.getJSON(legacy)
-						.done(function(data) {
-							renderLeaderboard(mergeSessionLeaderboardRows(data, getLocalSessionLeaderboardRows()), 'session');
-							renderSessionLeaderboardPending();
-						})
-						.fail(function() {
-							renderSessionLeaderboardFromLocal();
-						});
-				} else {
-					renderSessionLeaderboardFromLocal();
-				}
+				renderSessionLeaderboardFromLocal();
 			});
 	}
 	if (organisationResultsUrl) {

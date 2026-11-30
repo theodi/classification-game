@@ -3,7 +3,7 @@
   <div class="container">
     <div class="page-title"><h1>Request an account</h1></div>
     <div class="infobox">
-      <p>Teachers are usually added by their school. Use this form only if you need a self-paced account or an admin needs to review you.</p>
+      <p>Users are usually added by their organisation. Use this form if you need access and your email domain matches a tenant — they will review the request.</p>
       <form id="request-form">
         <label for="email">Email</label>
         <input id="email" type="email" required>
@@ -12,7 +12,7 @@
           <label><input type="radio" name="requestedType" value="teacher" required> Teacher</label>
           <label><input type="radio" name="requestedType" value="selfpaced"> Self-paced player</label>
         </fieldset>
-        <label for="note">Note for the admin</label>
+        <label for="note">Note for the reviewer</label>
         <textarea id="note" maxlength="500"></textarea>
         <button type="submit">Send request</button>
       </form>

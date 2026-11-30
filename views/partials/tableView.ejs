@@ -50,6 +50,16 @@
         }
     }
 
+    function cityToneForTable(city) {
+        if (typeof window.cityTone === 'function') {
+            return window.cityTone(city);
+        }
+        var name = String(city || '').toLowerCase();
+        if (name.indexOf('new york') !== -1 || name === 'ny') return 'ny';
+        if (name.indexOf('san francisco') !== -1 || name === 'sf') return 'sf';
+        return '';
+    }
+
     function renderCardsTable(cards) {
         const features = window.GAME_FEATURES || [];
         if ($.fn.DataTable.isDataTable('#cardsTable')) {
@@ -63,10 +73,18 @@
         cardsTableBody.innerHTML = '';
         cards.forEach(function(card) {
             const row = document.createElement('tr');
+            const tone = cityToneForTable(card.city);
+            if (tone) {
+                row.setAttribute('data-city-tone', tone);
+            }
             const cells = ['<td>' + card.index + '</td>'].concat(features.map(function(feature) {
                 return '<td>' + (card[feature.column] === undefined ? '' : card[feature.column]) + '</td>';
             }));
-            cells.push('<td>' + (card.city || '') + '</td>');
+            cells.push(
+                '<td class="city-cell"' +
+                (tone ? ' data-city-tone="' + tone + '"' : '') +
+                '>' + (card.city || '') + '</td>'
+            );
             row.innerHTML = cells.join('');
             cardsTableBody.appendChild(row);
         });

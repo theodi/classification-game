@@ -1,0 +1,56 @@
+<%- include('../../partials/header') %>
+<section class="content-block white">
+  <div class="container">
+    <%- include('../../partials/breadcrumbs', {
+      crumbs: (user && user.type === 'admin')
+        ? [
+            { label: 'Organisations', href: '/tenants' },
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Organisation', href: '/tenants/' + tenantId },
+            { label: 'Users' }
+          ]
+        : [
+            { label: typeof tenantName !== 'undefined' ? tenantName : 'Home', href: '/tenants/' + tenantId },
+            { label: 'Users' }
+          ]
+    }) %>
+    <div class="page-title"><h1>Users</h1></div>
+    <p id="users-message" class="message"></p>
+
+    <section class="page-panel" id="requests-section">
+      <h2>Pending requests</h2>
+      <table class="admin-table" id="requests-table">
+        <thead><tr><th>Email</th><th>Asked for</th><th>Note</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="page-panel" id="members-section">
+      <h2>Members</h2>
+      <table class="admin-table" id="users-table">
+        <thead><tr><th>Email</th><th>Type</th><th>Status</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="section-actions">
+        <button type="button" id="open-user-modal">Add user</button>
+      </div>
+    </section>
+  </div>
+</section>
+
+<dialog id="user-modal" class="admin-modal">
+  <form method="dialog" id="add-user-form" class="admin-modal-card">
+    <h2>Add user</h2>
+    <p>Email must use this organisation’s domain. They are added as an active teacher.</p>
+    <label for="user-email">Email</label>
+    <input id="user-email" type="email" required placeholder="user@example.org">
+    <p id="user-modal-message" class="message"></p>
+    <div class="form-actions">
+      <button type="submit" value="confirm">Add user</button>
+      <button type="submit" value="cancel" class="btn-secondary" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script>window.TENANT_ID = '<%= tenantId %>';</script>
+<script src="/js/tenant-users.js"></script>
+<%- include('../../partials/footer') %>

@@ -29,14 +29,11 @@ Canonical:
 - `/tenants/:id/sessions`, `/sessions/:sessionId/results`
 - `/tenants/:id/results`, `/groups/:groupId/results`, `/public/results`
 
-Compatibility (still registered):
-
-- `/schools/...` — existing school UI and JSON
-- `/leaderboard/...` — redirects into schools/tenants
+Legacy `/leaderboard/...` URLs redirect into `/tenants/...`.
 
 ## Game UI config
 
-`window.GAME_API` is injected by `gameView()` in `mlgame.js` so the client never hardcodes `/schools` vs `/tenants`:
+`window.GAME_API` is injected by `gameView()` in `mlgame.js`:
 
 - `sessionResults`, `organisationResults`, `publicResults`
 - `sessionMeta`, `manageSession`, `newGroupEntry`, `postResult`

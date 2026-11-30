@@ -23,14 +23,15 @@
             <% if (user.type === 'selfpaced') { %>
               <li><a href="/play" class="<%= typeof pageLink !== 'undefined' && pageLink === '/play' ? 'selected' : '' %>">Play</a></li>
             <% } %>
-            <% if (user.type === 'teacher' || user.type === 'admin') { %>
-              <li><a href="/schools" class="<%= typeof pageLink !== 'undefined' && String(pageLink).indexOf('/schools') === 0 ? 'selected' : '' %>">Schools</a></li>
-            <% } %>
             <% if (user.type === 'admin') { %>
-              <li><a href="/accounts" class="<%= typeof pageLink !== 'undefined' && pageLink === '/accounts' ? 'selected' : '' %>">Admin</a></li>
+              <li><a href="/tenants" class="<%= typeof pageLink !== 'undefined' && String(pageLink).indexOf('/tenants') === 0 ? 'selected' : '' %>">Organisations</a></li>
+            <% } else if (user.type === 'teacher') { %>
+              <li><a href="/" class="<%= typeof pageLink !== 'undefined' && (pageLink === '/' || (String(pageLink).indexOf('/tenants/') === 0 && String(pageLink).split('/').length === 3)) ? 'selected' : '' %>">Home</a></li>
+              <li><a href="/users" class="<%= typeof pageLink !== 'undefined' && (pageLink === '/users' || String(pageLink).indexOf('/users') !== -1) ? 'selected' : '' %>">Users</a></li>
+              <li><a href="/sessions" class="<%= typeof pageLink !== 'undefined' && (pageLink === '/sessions' || String(pageLink).indexOf('/sessions') !== -1) ? 'selected' : '' %>">Sessions</a></li>
+              <li><a href="/leaderboard" class="<%= typeof pageLink !== 'undefined' && (pageLink === '/leaderboard' || String(pageLink).indexOf('/results') !== -1) ? 'selected' : '' %>">Leaderboard</a></li>
             <% } %>
-            <li><a href="/profile" class="<%= typeof pageLink !== 'undefined' && pageLink === '/profile' ? 'selected' : '' %>">Profile</a></li>
-            <li><a href="/help" class="<%= typeof pageLink !== 'undefined' && pageLink === '/help' ? 'selected' : '' %>">Help</a></li>
+            <li><a href="/profile" class="<%= typeof pageLink !== 'undefined' && (pageLink === '/profile' || String(pageLink).indexOf('/details') !== -1) ? 'selected' : '' %>">Profile</a></li>
             <li><a href="#" class="sign-out">Sign out</a></li>
           <% } else { %>
             <li><a href="/login" class="<%= typeof pageLink !== 'undefined' && pageLink === '/login' ? 'selected' : '' %>">Sign in</a></li>

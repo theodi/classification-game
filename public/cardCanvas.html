@@ -34,6 +34,17 @@
     <button id="download-zip-red">Download Red Packs</button>
 
     <script>
+        function cityToneColor(city) {
+            var name = String(city || '').toLowerCase();
+            if (name.indexOf('new york') !== -1 || name === 'ny') {
+                return '#072589'; // match box-plot NY
+            }
+            if (name.indexOf('san francisco') !== -1 || name === 'sf') {
+                return '#993399'; // match box-plot SF
+            }
+            return null;
+        }
+
         function renderCardToCanvas(data, count, color, type, callback) {
             var canvas = document.getElementById("card-canvas");
             var ctx = canvas.getContext("2d");
@@ -46,16 +57,20 @@
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             const padding = 110;
-            // Draw the city name and number
-            ctx.fillStyle = "black";
-            ctx.font = "160px Arial";
-            ctx.textAlign = "left";
             if (!data.city) {
                 data.city = "?";
             }
-            ctx.fillText(data.city, 100 + padding, 320);  // 20px from the left edge
+            var cityColor = cityToneColor(data.city);
+            var headerH = 380;
+            // Coloured header band so print cards show city clustering at a glance
+            ctx.fillStyle = cityColor || '#e8ecf4';
+            ctx.fillRect(0, 0, canvas.width, headerH);
+            ctx.fillStyle = cityColor ? '#ffffff' : '#111111';
+            ctx.font = "bold 160px Arial";
+            ctx.textAlign = "left";
+            ctx.fillText(data.city, 100 + padding, 260);
             ctx.textAlign = "right";
-            ctx.fillText("#" + count, canvas.width - (100 + padding), 320);  // 20px from the right edge
+            ctx.fillText("#" + count, canvas.width - (100 + padding), 260);
 
             // Draw the details in a table-like manner below the image
             var detailsY = 300 + canvas.height / 3 + 25; // Starting Y position for details
@@ -98,7 +113,7 @@
             ctx.fillStyle = "black";  // Set the fill color for the SVG path
             const multiplier = 40;
             ctx.beginPath();
-            ctx.translate((canvas.width / 4) + 40, 335);
+            ctx.translate((canvas.width / 4) + 40, 400);
             ctx.moveTo(12 * multiplier, 1 * multiplier);  // Move to (180, 15)
             ctx.lineTo(22 * multiplier, 9 * multiplier);  // Line to (330, 135)
             ctx.lineTo(22 * multiplier, 11 * multiplier); // Line to (330, 165)
@@ -115,7 +130,7 @@
             ctx.lineTo(12 * multiplier, 1 * multiplier);  // Line to (180, 15)
             ctx.closePath();
             ctx.fill();  // Fill the path with the current fill color
-            ctx.translate(-((canvas.width / 4) +40), -335);
+            ctx.translate(-((canvas.width / 4) +40), -400);
             ctx.restore();
 
             if (callback) callback();  // Ensure callback is called after drawing

@@ -2,9 +2,14 @@ const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth').OAuth2Strategy;
 const accounts = require('../lib/accounts');
 const csrf = require('../lib/csrf');
+const mail = require('../lib/mail');
 
 function googleConfigured() {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+}
+
+function emailAuthEnabled() {
+  return mail.configured();
 }
 
 function googleCallbackUrl() {
@@ -93,16 +98,23 @@ function register(app, deps) {
     }
     res.locals.pageTitle = 'Sign in';
     res.locals.googleSignIn = googleConfigured();
+    res.locals.emailAuth = emailAuthEnabled();
     res.locals.loginError = typeof req.query.error === 'string' ? req.query.error : '';
     res.render('pages/login');
   });
 
   app.get('/account-request', function(req, res) {
+    if (!emailAuthEnabled()) {
+      return res.redirect('/login');
+    }
     res.locals.pageTitle = 'Request an account';
     res.render('pages/account-request');
   });
 
   app.post('/login-codes', async function(req, res) {
+    if (!emailAuthEnabled()) {
+      return res.status(503).json({ error: 'Email sign-in is not available' });
+    }
     const email = accounts.normalEmail(req.body.email);
     if (!email) {
       return res.status(400).json({ error: 'Enter a valid email address' });
@@ -159,6 +171,9 @@ function register(app, deps) {
   });
 
   app.post('/account-requests', async function(req, res) {
+    if (!emailAuthEnabled()) {
+      return res.status(503).json({ error: 'Account requests are not available without email' });
+    }
     const email = accounts.normalEmail(req.body.email);
     const requestedType = req.body.requestedType === 'teacher' ? 'teacher' : 'selfpaced';
     const note = typeof req.body.note === 'string' ? req.body.note.slice(0, 500) : '';

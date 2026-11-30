@@ -3,37 +3,51 @@
   <div class="container">
     <div class="page-title"><h1>Sign in</h1></div>
     <div class="infobox">
+      <% var showGoogle = typeof googleSignIn !== 'undefined' && googleSignIn; %>
+      <% var showEmail = typeof emailAuth !== 'undefined' && emailAuth; %>
+
       <% if (typeof loginError !== 'undefined' && loginError === 'odi-only') { %>
-        <p class="message">Google sign-in is for @theodi.org accounts. Use email for other organisations.</p>
+        <p class="message">Google sign-in is for @theodi.org accounts<%= showEmail ? '. Use email for other organisations.' : '.' %></p>
       <% } else if (typeof loginError !== 'undefined' && loginError) { %>
-        <p class="message">Google sign-in failed. Try again or use an email code.</p>
+        <p class="message">Google sign-in failed. Try again<%= showEmail ? ' or use an email code.' : '.' %></p>
       <% } %>
 
-      <% if (typeof googleSignIn !== 'undefined' && googleSignIn) { %>
+      <% if (showGoogle) { %>
         <p>ODI staff can sign in with Google.</p>
         <p class="login-google">
           <a href="/auth/google" aria-label="Sign in with Google">
             <img src="/images/sign-in-with-google.png" width="250" height="54" alt="Sign in with Google">
           </a>
         </p>
+      <% } %>
+
+      <% if (showGoogle && showEmail) { %>
         <p class="login-divider">or</p>
       <% } %>
 
-      <p>Enter your email. We will send a 6-digit code. There is no password.</p>
-      <form id="email-form">
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" required>
-        <button type="submit">Email me a code</button>
-      </form>
-      <form id="code-form" hidden>
-        <label for="code">Code</label>
-        <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
-        <button type="submit">Sign in</button>
-      </form>
-      <p id="login-message" class="message"></p>
-      <p><a href="/account-request">Request an account</a></p>
+      <% if (showEmail) { %>
+        <p>Enter your email. We will send a 6-digit code. There is no password.</p>
+        <form id="email-form">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" required>
+          <button type="submit">Email me a code</button>
+        </form>
+        <form id="code-form" hidden>
+          <label for="code">Code</label>
+          <input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required>
+          <button type="submit">Sign in</button>
+        </form>
+        <p id="login-message" class="message"></p>
+        <p><a href="/account-request">Request an account</a></p>
+      <% } else if (showGoogle) { %>
+        <p>Email sign-in and self-registration are disabled on this server (no email delivery configured).</p>
+      <% } else { %>
+        <p class="message">Sign-in is not configured. Contact an administrator.</p>
+      <% } %>
     </div>
   </div>
 </section>
+<% if (typeof emailAuth !== 'undefined' && emailAuth) { %>
 <script src="/js/login.js"></script>
+<% } %>
 <%- include('../partials/footer') %>

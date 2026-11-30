@@ -1070,23 +1070,7 @@ function startGuidedTour(tourId) {
 }
 
 function maybeAutoStartTreeBasicsTour() {
-	if (typeof entryMode !== 'undefined' && entryMode) {
-		return;
-	}
-	if (typeof replayOnly !== 'undefined' && replayOnly) {
-		return;
-	}
-	if (typeof resultId !== 'undefined' && resultId) {
-		return;
-	}
-	var flags = getTourFlags();
-	if (flags.treeBasicsDone) {
-		return;
-	}
-	if (typeof currentPlayMode !== 'undefined' && currentPlayMode !== 'training') {
-		return;
-	}
-	startGuidedTour('treeBasics');
+	// Intentionally empty — Getting started is manual via Tutorials only.
 }
 
 document.addEventListener('click', function(event) {

@@ -272,11 +272,17 @@ document.getElementById('check-tree').addEventListener('click', function() {
 });
 
 document.getElementById('save-tree').addEventListener('click', function() {
-  var team = document.getElementById('team-name').value.trim();
-  if (!team) {
-    message('submit-message', 'Enter a team name');
+  var teamInput = document.getElementById('team-name');
+  var checked = typeof validatePlayerName === 'function'
+    ? validatePlayerName(teamInput && teamInput.value)
+    : { ok: !!(teamInput && teamInput.value.trim()), name: teamInput ? teamInput.value.trim() : '', error: 'Enter a team name' };
+  if (!checked.ok) {
+    message('submit-message', checked.error || 'Enter a team name');
+    if (teamInput) teamInput.focus();
     return;
   }
+  var team = checked.name;
+  if (teamInput) teamInput.value = team;
   var tree = collectTree();
   var error = validateTree(tree);
   if (error) {
@@ -318,6 +324,10 @@ document.getElementById('save-tree').addEventListener('click', function() {
     message('submit-message', err.message);
   });
 });
+
+if (typeof bindPlayerNameInput === 'function') {
+  bindPlayerNameInput(document.getElementById('team-name'));
+}
 
 loadData().then(function() {
   renderTree();

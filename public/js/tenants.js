@@ -43,10 +43,11 @@ function loadTenants() {
         expiryLabel = (row.expiresOn || 'Unset') + ' (expired)';
       }
       var pending = row.pendingRequestCount || 0;
+      var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v == null ? '' : v); };
       tr.innerHTML =
-        '<td>' + row.name + '</td>' +
-        '<td>@' + row.domain + '</td>' +
-        '<td>' + expiryLabel + '</td>' +
+        '<td>' + esc(row.name) + '</td>' +
+        '<td>@' + esc(row.domain) + '</td>' +
+        '<td>' + esc(expiryLabel) + '</td>' +
         '<td>' + (row.memberCount || row.teacherCount || 0) + '</td>' +
         '<td>' + (pending ? pending : '—') + '</td>' +
         '<td>' + (row.sessionCount || 0) + '</td>';

@@ -160,10 +160,13 @@ function getEvalTeamName() {
 }
 
 function setEvalTeamName(name) {
-	var cleaned = String(name || '').trim();
-	if (!cleaned) {
+	var checked = typeof validatePlayerName === 'function'
+		? validatePlayerName(name)
+		: { ok: !!String(name || '').trim(), name: String(name || '').trim(), error: 'Enter a team name' };
+	if (!checked.ok) {
 		return false;
 	}
+	var cleaned = checked.name;
 	player_name = cleaned;
 	var input = document.getElementById('eval-team-name');
 	if (input) {
@@ -183,10 +186,14 @@ function setEvalTeamName(name) {
 			window.localStorage.setItem(sessionId, JSON.stringify(storage));
 		}
 	} catch (err) {}
-	var welcome = document.getElementById('playerWelcome');
-	if (welcome) {
-		welcome.textContent = 'Welcome ' + cleaned;
-		welcome.style.display = 'inline';
+	if (typeof syncPlayerWelcome === 'function') {
+		syncPlayerWelcome();
+	} else {
+		var welcome = document.getElementById('playerWelcome');
+		if (welcome) {
+			welcome.textContent = 'Welcome ' + cleaned;
+			welcome.style.display = 'inline';
+		}
 	}
 	return true;
 }
@@ -816,15 +823,20 @@ function beginEvaluationFlow() {
 function continueEvalTeamStep() {
 	var input = document.getElementById('eval-team-name');
 	var error = document.getElementById('eval-team-error');
-	var name = input && input.value ? input.value.trim() : '';
-	if (!name) {
-		if (error) error.classList.remove('hidden');
+	var checked = typeof applyPlayerNameValidity === 'function'
+		? applyPlayerNameValidity(input, error)
+		: { ok: !!(input && input.value && input.value.trim()), name: input ? input.value.trim() : '', error: 'Enter a team name' };
+	if (!checked.ok) {
+		if (error) {
+			error.textContent = checked.error || 'Please enter a team name to continue.';
+			error.classList.remove('hidden');
+		}
 		if (input) input.focus();
 		return false;
 	}
 	if (error) error.classList.add('hidden');
-	setEvalTeamName(name);
-	markSessionPendingTeam(name);
+	setEvalTeamName(checked.name);
+	markSessionPendingTeam(checked.name);
 	startEvalTutorial();
 	return true;
 }
@@ -1214,6 +1226,9 @@ $(document).ready(function() {
 
 	var teamInput = document.getElementById('eval-team-name');
 	if (teamInput) {
+		if (typeof bindPlayerNameInput === 'function') {
+			bindPlayerNameInput(teamInput, document.getElementById('eval-team-error'));
+		}
 		teamInput.addEventListener('keydown', function(event) {
 			if (event.key === 'Enter') {
 				event.preventDefault();

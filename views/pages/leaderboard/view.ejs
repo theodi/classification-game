@@ -100,14 +100,14 @@
 
     function addToRow(row,value) {
         var td = document.createElement('td');
-        td.innerHTML = value;
+        td.textContent = value == null ? '' : String(value);
         row.append(td);
     }
     function addToRowLink(row,link,value) {
         var td = document.createElement('td');
         var a = document.createElement('a');
         a.setAttribute('href', link);
-        a.innerHTML = value;
+        a.textContent = value == null ? '' : String(value);
         td.append(a)
         row.append(td);
     }

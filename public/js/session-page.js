@@ -135,16 +135,17 @@ function loadResults() {
         ? round(training - avg)
         : '';
       var tr = document.createElement('tr');
+      var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v == null ? '' : v); };
       tr.innerHTML =
-        '<td>' + row.playerName + '</td>' +
-        '<td>' + round(training) + '</td>' +
-        '<td>' + round(written) + '</td>' +
-        '<td>' + round(result[1] && result[1].player) + '</td>' +
-        '<td>' + round(result[2] && result[2].player) + '</td>' +
-        '<td>' + round(result[3] && result[3].player) + '</td>' +
-        '<td>' + round(result[4] && result[4].player) + '</td>' +
-        '<td>' + round(row.score) + '</td>' +
-        '<td>' + gap + '</td>' +
+        '<td>' + esc(row.playerName) + '</td>' +
+        '<td>' + esc(round(training)) + '</td>' +
+        '<td>' + esc(round(written)) + '</td>' +
+        '<td>' + esc(round(result[1] && result[1].player)) + '</td>' +
+        '<td>' + esc(round(result[2] && result[2].player)) + '</td>' +
+        '<td>' + esc(round(result[3] && result[3].player)) + '</td>' +
+        '<td>' + esc(round(result[4] && result[4].player)) + '</td>' +
+        '<td>' + esc(round(row.score)) + '</td>' +
+        '<td>' + esc(gap) + '</td>' +
         '<td><a href="/result/' + encodeURIComponent(row.id) + '/tree">View</a></td>';
       body.appendChild(tr);
     });
@@ -250,11 +251,17 @@ function bindGroupTreeUi() {
   });
 
   document.getElementById('save-group-tree').addEventListener('click', function() {
-    var team = document.getElementById('group-team').value.trim();
-    if (!team) {
-      message('group-modal-message', 'Enter a team name');
+    var teamInput = document.getElementById('group-team');
+    var checked = typeof validatePlayerName === 'function'
+      ? validatePlayerName(teamInput && teamInput.value)
+      : { ok: !!(teamInput && teamInput.value.trim()), name: teamInput ? teamInput.value.trim() : '', error: 'Enter a team name' };
+    if (!checked.ok) {
+      message('group-modal-message', checked.error || 'Enter a team name');
+      if (teamInput) teamInput.focus();
       return;
     }
+    var team = checked.name;
+    if (teamInput) teamInput.value = team;
     var gameTree = ensureGroupTree().toGameTree();
     var error = SessionTree.validateGameTree(gameTree);
     if (error) {
@@ -367,6 +374,9 @@ document.getElementById('delete-session').addEventListener('click', function() {
 });
 
 bindGroupTreeUi();
+if (typeof bindPlayerNameInput === 'function') {
+  bindPlayerNameInput(document.getElementById('group-team'));
+}
 renderShare();
 Promise.all([loadSession(), loadResults(), loadTreeData()]).catch(function(error) {
   message('session-message', error.message || 'Could not load page data');

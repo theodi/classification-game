@@ -3,3 +3,7 @@ node_modules/
 config.env
 __pycache__/
 *.pyc
+tmp/
+*.cert
+*.key
+*.pem

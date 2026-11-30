@@ -12,8 +12,17 @@ const http = require('http');
 const https = require('https');
 const dbo = require("./db/conn");
 const cors = require('cors');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 var ObjectId = require('mongodb').ObjectID;
+const accounts = require('./lib/accounts');
+const tenants = require('./lib/tenants');
+const groups = require('./lib/groups');
+const results = require('./lib/results');
+const csrf = require('./lib/csrf');
+const access = require('./routes/access');
+const tenantRoutes = require('./routes/tenants');
 
+app.set('trust proxy', 1);
 app.use(cors());
 
 
@@ -36,14 +45,10 @@ app.use(session({
   }
 }));
 
+app.use(csrf.ensureCsrfToken);
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
-
-const accounts = require('./lib/accounts');
-const tenants = require('./lib/tenants');
-const groups = require('./lib/groups');
-const access = require('./routes/access');
-const tenantRoutes = require('./routes/tenants');
+app.use(csrf.requireCsrfToken);
 
 function currentAccount(req) {
   return req.session && req.session.account;
@@ -408,13 +413,33 @@ app.get('/evaluationPin', function(req, res) {
 });
 
 
-app.post('/result', async function(req, res) {
-  const account = currentAccount(req);
-  const body = req.body || {};
-  if (typeof body.score !== 'number' || !body.playerName || !body.tree) {
-    return res.status(400).send("Result not accepted");
+// Anonymous players: very low per-IP cap. Signed-in teachers/users: higher per-account cap.
+const resultSubmitLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: function(req) {
+    return currentAccount(req) ? 120 : 6;
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: 'Too many results submitted. Please try again later.',
+  keyGenerator: function(req) {
+    const account = currentAccount(req);
+    if (account && account.id) {
+      return 'acct:' + String(account.id);
+    }
+    return ipKeyGenerator(req.ip);
   }
-  const selfPaced = body.sessionId === 'selfpaced';
+});
+
+app.post('/result', resultSubmitLimiter, async function(req, res) {
+  const account = currentAccount(req);
+  let result;
+  try {
+    result = results.normalizeResultPayload(req.body || {});
+  } catch (error) {
+    return res.status(400).send(error && error.message ? error.message : 'Result not accepted');
+  }
+  const selfPaced = result.sessionId === 'selfpaced';
   if (selfPaced) {
     if (!account) {
       return res.status(401).send("Sign in required");
@@ -426,10 +451,10 @@ app.post('/result', async function(req, res) {
       }
     }
   } else {
-    if (!ObjectId.isValid(String(body.sessionId || ''))) {
+    if (!ObjectId.isValid(String(result.sessionId || ''))) {
       return res.status(403).send("Result not accepted");
     }
-    const sessionDoc = await dbo.getDb().collection('Sessions').findOne({ _id: new ObjectId(body.sessionId) });
+    const sessionDoc = await dbo.getDb().collection('Sessions').findOne({ _id: new ObjectId(result.sessionId) });
     if (!sessionDoc) {
       return res.status(403).send("Result not accepted");
     }
@@ -438,26 +463,7 @@ app.post('/result', async function(req, res) {
       return res.status(403).send(tenants.EXPIRED_MESSAGE);
     }
   }
-  const result = {
-    id: String(body.id || ''),
-    playerName: String(body.playerName).slice(0, 80),
-    date: Date.now(),
-    cardSet: 'group1',
-    sessionId: selfPaced ? 'selfpaced' : String(body.sessionId || ''),
-    evalSetId: body.evalSetId || null,
-    tree: body.tree,
-    confidences: body.confidences || {},
-    result: body.result || {},
-    score: body.score,
-    vsHybrid: body.vsHybrid || {},
-    vsMachine: body.vsMachine || {},
-    attempt: Number(body.attempt) || 1,
-    writtenConfidence: body.writtenConfidence === null || body.writtenConfidence === undefined ? null : Number(body.writtenConfidence),
-    accountId: account ? String(account.id) : null
-  };
-  if (!result.id || result.id.length > 80) {
-    return res.status(400).send("Result not accepted");
-  }
+  result.accountId = account ? String(account.id) : null;
   var dbConnect = dbo.getDb();
   dbConnect
     .collection('Results')

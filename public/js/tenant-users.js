@@ -58,10 +58,11 @@ function loadRequests() {
     }
     rows.forEach(function(row) {
       var tr = document.createElement('tr');
+      var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v == null ? '' : v); };
       tr.innerHTML =
-        '<td>' + row.email + '</td>' +
-        '<td>' + (row.requestedType || row.type || '') + '</td>' +
-        '<td>' + (row.note || '') + '</td>' +
+        '<td>' + esc(row.email) + '</td>' +
+        '<td>' + esc(row.requestedType || row.type || '') + '</td>' +
+        '<td>' + esc(row.note || '') + '</td>' +
         '<td></td>';
       var cell = tr.lastChild;
       var approveTeacher = document.createElement('button');
@@ -112,8 +113,9 @@ function loadUsers() {
     body.innerHTML = '';
     rows.forEach(function(row) {
       var tr = document.createElement('tr');
+      var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v == null ? '' : v); };
       tr.innerHTML =
-        '<td>' + row.email + '</td>' +
+        '<td>' + esc(row.email) + '</td>' +
         '<td><select class="type"></select></td>' +
         '<td><select class="status"></select></td>' +
         '<td></td>';

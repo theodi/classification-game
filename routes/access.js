@@ -1,6 +1,7 @@
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth').OAuth2Strategy;
 const accounts = require('../lib/accounts');
+const csrf = require('../lib/csrf');
 
 function googleConfigured() {
   return !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -70,6 +71,7 @@ function register(app, deps) {
               return res.redirect('/login?error=google');
             }
             req.session.account = accounts.sessionAccount(account);
+            req.session.csrfToken = csrf.createToken();
             req.session.save(function(saveErr) {
               if (saveErr) {
                 return res.redirect('/login?error=google');
@@ -140,6 +142,7 @@ function register(app, deps) {
         return res.status(500).json({ error: 'Could not start the session' });
       }
       req.session.account = accounts.sessionAccount(account);
+      req.session.csrfToken = csrf.createToken();
       req.session.save(function(saveErr) {
         if (saveErr) {
           return res.status(500).json({ error: 'Could not start the session' });

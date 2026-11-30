@@ -8,7 +8,9 @@
 <link href="/css/water.css" rel="stylesheet">
 <link href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css" rel="stylesheet">
 <link href="/css/admin.css" rel="stylesheet">
+<script>window.CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+<script src="/js/csrf-fetch.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="/js/admin-tables.js"></script>
 </head>

@@ -1,5 +1,18 @@
 /* Decision tree functions */
 var lockPlayerName = false;
+
+function escapeText(value) {
+	if (typeof escapeHtml === 'function') {
+		return escapeHtml(value);
+	}
+	return String(value == null ? '' : value)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
 function onchange() {
 	    saveData();
 }
@@ -64,7 +77,14 @@ function saveResult() {
 	}
 
 	var result = {};
-	result.playerName = storage.playerName || player_name;
+	var nameCheck = typeof validatePlayerName === 'function'
+		? validatePlayerName(storage.playerName || player_name)
+		: { ok: true, name: storage.playerName || player_name };
+	if (!nameCheck.ok) {
+		alert(nameCheck.error || 'Invalid team name');
+		return null;
+	}
+	result.playerName = nameCheck.name;
 	result.date = new Date().getTime();
 	result.id = CryptoJS.MD5(String(result.playerName || 'Team') + result.date).toString();
 	result.cardSet = 'group1';
@@ -98,6 +118,7 @@ function saveResult() {
 	// even when leaderboard APIs are briefly unavailable.
 	storage.results.push(result);
 	storage.playerName = result.playerName;
+	player_name = result.playerName;
 	window.localStorage.setItem(sessionId, JSON.stringify(storage));
 
 	// Always persist completed evaluations (including teachers). Replay-only
@@ -106,16 +127,41 @@ function saveResult() {
 	return result;
 }
 
-function changeName() {
-	if (!lockPlayerName) {
-		player_name = prompt("Team name. Use a team name or first names only.", player_name || "");
-		if (!player_name) {
-			player_name = "Team";
+function syncPlayerWelcome() {
+	var welcome = document.getElementById('playerWelcome');
+	var change = document.getElementById('changeName');
+	var name = (typeof player_name === 'string' ? player_name : '').trim();
+	if (welcome) {
+		if (name && name !== 'Team') {
+			welcome.textContent = 'Welcome ' + name;
+			welcome.style.display = 'inline';
+		} else {
+			welcome.textContent = '';
+			welcome.style.display = 'none';
 		}
-		$('#playerWelcome').html("Welcome " + player_name);
-  		$('#playerWelcome').css("display","inline");
-		saveData();
-		loadLeaderboards();
+	}
+	if (change && !lockPlayerName) {
+		change.style.display = (name && name !== 'Team') ? '' : 'none';
+	}
+}
+
+/** Open the evaluation team-name step (pretty UI) instead of window.prompt. */
+function changeName() {
+	if (lockPlayerName) {
+		return;
+	}
+	if (typeof setPlayMode === 'function') {
+		setPlayMode('evaluation', { force: true });
+	}
+	if (typeof setEvalFlowChrome === 'function') {
+		setEvalFlowChrome('team');
+	}
+	var input = document.getElementById('eval-team-name');
+	if (input && player_name && String(player_name).trim() && String(player_name).trim() !== 'Team') {
+		input.value = String(player_name).trim();
+	}
+	if (input) {
+		setTimeout(function() { input.focus(); }, 0);
 	}
 }
 
@@ -147,13 +193,21 @@ function processLoad(storage) {
 		if (typeof leaderboardReplayOnly !== 'undefined') {
 			leaderboardReplayOnly = !!storage.leaderboardReplayOnly;
 		}
-		if (storage.playerName == ""){
-	      player_name = prompt("Team name. Use a team name or first names only.", "");
-	      $('#playerWelcome').html("Welcome " + player_name);
-	      $('#playerWelcome').css("display","inline");
+		// Team name is collected in the evaluation flow UI — never prompt on load.
+		if (!storage.playerName) {
+	      player_name = '';
+	      syncPlayerWelcome();
 	    } else {
-	      $('#playerWelcome').html("Welcome " + player_name);
-	      $('#playerWelcome').css("display","inline");
+	      var existing = typeof validatePlayerName === 'function'
+	        ? validatePlayerName(player_name)
+	        : { ok: true, name: player_name };
+	      if (!existing.ok) {
+	        player_name = '';
+	        storage.playerName = '';
+	      } else {
+	        player_name = existing.name;
+	      }
+	      syncPlayerWelcome();
 	    }
 
 		if (window.gameTree && typeof window.gameTree.fromGameTree === 'function') {
@@ -193,7 +247,11 @@ function loadLeaderboardData() {
 		}
  	}
 	if (!window.localStorage.getItem(sessionId) && resultId == "") {
-		changeName();
+		storage = storage || {};
+		storage.playerName = storage.playerName || '';
+		storage.attempt = storage.attempt || 0;
+		player_name = storage.playerName || '';
+		syncPlayerWelcome();
 		saveData();
 		loadLeaderboards();
 		return;
@@ -220,7 +278,7 @@ function loadLeaderboardData() {
 	} else if (isTutor) {
 		$('#title').html("ODI Machine learning game (tutor mode)");
 		player_name = '<span style="color:red">Tutor</span>';
-		$('#playerWelcome').html("Welcome " + player_name);
+		$('#playerWelcome').text("Welcome " + player_name);
   		$('#playerWelcome').css("display","inline");
   		storage = JSON.parse(window.localStorage.getItem(sessionId));
 		processLoad(storage);
@@ -815,7 +873,7 @@ function renderLeaderboard(data, prefix) {
         tr.classList.add('is-loaded');
         tr.setAttribute('aria-current', 'true');
       }
-      tr.innerHTML = '<td>' + label + '</td><td>' + item.score + '</td>';
+      tr.innerHTML = '<td>' + escapeText(label) + '</td><td>' + escapeText(item.score) + '</td>';
       sessionBody.appendChild(tr);
     });
     if (pendingName && !pendingMatched && typeof sessionPendingTeam !== 'undefined' && sessionPendingTeam) {
@@ -847,11 +905,11 @@ function renderLeaderboard(data, prefix) {
         displayName = rows[i].playerName;
       }
       $('#' + prefix + '-leaderboard-body').append(
-        '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + rows[i].attempt + '</td><td>' + displayName + '</td><td>' + rows[i].score + '</td></tr>'
+        '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + escapeText(rows[i].attempt) + '</td><td>' + escapeText(displayName) + '</td><td>' + escapeText(rows[i].score) + '</td></tr>'
       );
-  	} else {
+	} else {
       $('#' + prefix + '-leaderboard-body').append(
-        '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + rows[i].attempt + '</td><td>' + String(rows[i].id).substring(0, 10) + '</td><td>' + rows[i].score + '</td></tr>'
+        '<tr class="' + userClass + '"><td>' + rank + '</td><td>' + escapeText(rows[i].attempt) + '</td><td>' + escapeText(String(rows[i].id).substring(0, 10)) + '</td><td>' + escapeText(rows[i].score) + '</td></tr>'
       );
     }
   }
@@ -877,7 +935,7 @@ function appendSessionPendingLeaderboardRow(sessionBody, pending) {
 	var tr = document.createElement('tr');
 	tr.className = 'user is-pending-score';
 	tr.setAttribute('data-pending-team', '1');
-	tr.innerHTML = '<td>' + label + '</td><td>???</td>';
+	tr.innerHTML = '<td>' + escapeText(label) + '</td><td>???</td>';
 	sessionBody.insertBefore(tr, sessionBody.firstChild);
 }
 
@@ -1487,7 +1545,7 @@ function hydrateRecordingSheetFromStorage() {
             team.value = payload.team;
         }
         player_name = payload.team;
-        $('#playerWelcome').html('Welcome ' + player_name);
+        $('#playerWelcome').text('Welcome ' + player_name);
         $('#playerWelcome').css('display', 'inline');
     }
     if (payload.writtenConfidence !== undefined && payload.writtenConfidence !== null && payload.writtenConfidence !== '') {
@@ -1540,8 +1598,17 @@ function ensureSheetRow(position) {
 function applyRecordingSheet() {
     var team = document.getElementById('sheet-team');
     if (team && team.value.trim()) {
-        player_name = team.value.trim();
-        $('#playerWelcome').html('Welcome ' + player_name);
+        var checked = typeof validatePlayerName === 'function'
+            ? validatePlayerName(team.value)
+            : { ok: true, name: team.value.trim() };
+        if (!checked.ok) {
+            alert(checked.error || 'Invalid team name');
+            team.focus();
+            return;
+        }
+        player_name = checked.name;
+        team.value = checked.name;
+        $('#playerWelcome').text('Welcome ' + player_name);
         $('#playerWelcome').css('display', 'inline');
     }
     document.querySelectorAll('.sheet-row').forEach(function(row) {

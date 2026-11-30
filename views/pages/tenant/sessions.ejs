@@ -17,10 +17,18 @@
     <p id="sessions-message" class="message"></p>
 
     <section class="page-panel" id="sessions-section">
+      <div class="sessions-toolbar">
+        <label for="sessions-group-filter">Group
+          <select id="sessions-group-filter">
+            <option value="">All groups</option>
+          </select>
+        </label>
+      </div>
       <table class="admin-table" id="sessions-table">
         <thead>
           <tr>
             <th>Name</th>
+            <th>Group</th>
             <th>Created</th>
             <th>Results</th>
           </tr>
@@ -37,6 +45,14 @@
 <dialog id="session-modal" class="admin-modal">
   <form method="dialog" id="create-session-form" class="admin-modal-card">
     <h2>Create session</h2>
+    <label for="session-group">Group</label>
+    <select id="session-group" name="groupId">
+      <option value="">No group</option>
+      <option value="__new__">Create new group…</option>
+    </select>
+    <label for="session-group-name" id="session-group-name-wrap" class="hidden">New group name
+      <input type="text" id="session-group-name" name="groupName" maxlength="200" placeholder="e.g. BBC">
+    </label>
     <label for="session-name">Session name</label>
     <input type="text" id="session-name" name="name" required>
     <p id="session-modal-message" class="message"></p>

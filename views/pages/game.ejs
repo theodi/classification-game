@@ -13,8 +13,10 @@
   <link rel="stylesheet" href="/css/cards.css">
   <link rel="stylesheet" href="/css/switch.css">
 
+  <script>window.CSRF_TOKEN = <%- JSON.stringify(typeof csrfToken !== 'undefined' ? csrfToken : '') %>;</script>
   <script src="/js/d3.v5.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+  <script src="/js/csrf-fetch.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.js"></script>
   <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.js"></script>
   <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.js"></script>
@@ -23,6 +25,7 @@
   <script src="https://unpkg.com/@sgratzl/chartjs-chart-boxplot@3"></script>
   <script src="/js/chartjs/controller.js"></script>
   <script src="/js/nav.js"></script>
+  <script src="/js/player-name.js"></script>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/3.1.9-1/core.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/3.1.9-1/md5.js"></script>
@@ -122,10 +125,17 @@
         loadLeaderboardData();
       } else if (presetTeam) {
         player_name = presetTeam;
-        $('#playerWelcome').text('Welcome ' + player_name);
-        $('#playerWelcome').css('display', 'inline');
+        if (typeof syncPlayerWelcome === 'function') {
+          syncPlayerWelcome();
+        } else {
+          $('#playerWelcome').text('Welcome ' + player_name);
+          $('#playerWelcome').css('display', 'inline');
+        }
       } else if (!entryMode) {
-        changeName();
+        player_name = player_name || '';
+        if (typeof syncPlayerWelcome === 'function') {
+          syncPlayerWelcome();
+        }
       }
       if (typeof fillSessionLeaderboardName === 'function') {
         fillSessionLeaderboardName();
@@ -153,11 +163,6 @@
       }
       if (typeof updateGuideNavVisibility === 'function') {
         updateGuideNavVisibility();
-      }
-      if (typeof maybeAutoStartTreeBasicsTour === 'function') {
-        window.setTimeout(function() {
-          maybeAutoStartTreeBasicsTour();
-        }, 700);
       }
     });
 

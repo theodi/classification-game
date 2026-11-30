@@ -57,6 +57,15 @@ function loadDetails() {
       document.getElementById('domain').value = tenant.domain || '';
       document.getElementById('expiresAt').value = tenant.expiresOn || '';
       message('expiry-status', tenant.expired ? 'This organisation is expired. Users cannot access it until you extend the date.' : '');
+      var domainInput = document.getElementById('domain');
+      if (tenant.isOdi) {
+        domainInput.readOnly = true;
+        domainInput.title = 'ODI domain is fixed';
+      }
+      var danger = document.getElementById('danger-section');
+      if (danger) {
+        danger.classList.toggle('hidden', tenant.deletable === false || tenant.isOdi);
+      }
     } else {
       document.getElementById('detail-name').textContent = tenant.name || '';
       document.getElementById('detail-domain').textContent = '@' + (tenant.domain || '');

@@ -9,24 +9,97 @@
       ]
     }) %>
     <div class="page-title"><h1>Organisation leaderboard</h1></div>
+    <div class="sessions-toolbar">
+      <label for="board-group-filter">Group
+        <select id="board-group-filter">
+          <option value="">All groups</option>
+        </select>
+      </label>
+    </div>
     <table class="admin-table" id="board-table">
-      <thead><tr><th>Team</th><th>Score</th><th>Session</th></tr></thead>
+      <thead><tr><th>Team</th><th>Score</th><th>Session</th><th>Group</th></tr></thead>
       <tbody></tbody>
     </table>
   </div>
 </section>
 <script>
-fetch('/tenants/<%= id %>/results', { headers: { 'Accept': 'application/json' } })
-  .then(function(response) { return response.json(); })
-  .then(function(rows) {
+(function() {
+  var tenantId = '<%= id %>';
+  var allRows = [];
+  var groups = [];
+
+  function queryGroupId() {
+    try {
+      return new URLSearchParams(window.location.search).get('groupId') || '';
+    } catch (err) {
+      return '';
+    }
+  }
+
+  function fillGroupFilter(selectedId) {
+    var select = document.getElementById('board-group-filter');
+    select.innerHTML = '<option value="">All groups</option>';
+    groups.forEach(function(group) {
+      var id = String(group.id || group._id || '');
+      var opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = group.name || id;
+      if (id === selectedId) {
+        opt.selected = true;
+      }
+      select.appendChild(opt);
+    });
+  }
+
+  function renderBoard(rows) {
+    if ($.fn.DataTable.isDataTable('#board-table')) {
+      $('#board-table').DataTable().clear().destroy();
+    }
     var body = document.querySelector('#board-table tbody');
+    body.innerHTML = '';
+    var esc = typeof escapeHtml === 'function' ? escapeHtml : function(v) { return String(v == null ? '' : v); };
     rows.forEach(function(row) {
       var tr = document.createElement('tr');
-      var sessionLabel = row.sessionName || row.sessionId || '';
-      tr.innerHTML = '<td>' + (row.playerName || '') + '</td><td>' + (row.score || '') + '</td><td>' + sessionLabel + '</td>';
+      tr.innerHTML =
+        '<td>' + esc(row.playerName || '') + '</td>' +
+        '<td>' + esc(row.score || '') + '</td>' +
+        '<td>' + esc(row.sessionName || row.sessionId || '') + '</td>' +
+        '<td>' + esc(row.groupName || '—') + '</td>';
       body.appendChild(tr);
     });
     initAdminTable('#board-table', { order: [[1, 'desc']] });
+  }
+
+  function applyFilter() {
+    var gid = document.getElementById('board-group-filter').value;
+    var url = new URL(window.location.href);
+    if (gid) {
+      url.searchParams.set('groupId', gid);
+    } else {
+      url.searchParams.delete('groupId');
+    }
+    window.history.replaceState({}, '', url.pathname + url.search);
+
+    var filtered = allRows;
+    if (gid) {
+      filtered = allRows.filter(function(row) {
+        return String(row.groupId || '') === gid;
+      });
+    }
+    renderBoard(filtered);
+  }
+
+  Promise.all([
+    fetch('/tenants/' + tenantId + '/results', { headers: { 'Accept': 'application/json' } }).then(function(r) { return r.json(); }),
+    fetch('/tenants/' + tenantId + '/groups', { headers: { 'Accept': 'application/json' } }).then(function(r) { return r.json(); })
+  ]).then(function(parts) {
+    allRows = parts[0] || [];
+    groups = parts[1] || [];
+    fillGroupFilter(queryGroupId());
+    applyFilter();
   });
+
+  document.getElementById('board-group-filter').addEventListener('change', applyFilter);
+})();
 </script>
 <%- include('../../partials/footer') %>

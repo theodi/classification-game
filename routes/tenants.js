@@ -84,7 +84,7 @@ function register(app, deps) {
         return res.status(404).render('errors/404');
       }
       const account = currentAccount(req);
-      if (!tenants.canAccessTenant(account, String(tenant._id))) {
+      if (!tenants.canAccessTenant(account, tenant)) {
         if (wantsJson(req)) {
           return res.status(403).json({ error: 'You cannot access this organisation' });
         }
@@ -207,7 +207,10 @@ function register(app, deps) {
       }
       return res.redirect('/tenants/' + req.params.id);
     } catch (error) {
-      const status = error.code === 'CONFLICT' ? 409 : error.code === 'BAD_REQUEST' ? 400 : 500;
+      const status = error.code === 'FORBIDDEN' ? 403
+        : error.code === 'CONFLICT' ? 409
+        : error.code === 'BAD_REQUEST' ? 400
+        : 500;
       return res.status(status).json({ error: error.message || 'Could not update tenant' });
     }
   });
@@ -224,7 +227,10 @@ function register(app, deps) {
       }
       return res.json(tenants.publicTenant(tenant));
     } catch (error) {
-      const status = error.code === 'CONFLICT' ? 409 : error.code === 'BAD_REQUEST' ? 400 : 500;
+      const status = error.code === 'FORBIDDEN' ? 403
+        : error.code === 'CONFLICT' ? 409
+        : error.code === 'BAD_REQUEST' ? 400
+        : 500;
       return res.status(status).json({ error: error.message || 'Could not update tenant' });
     }
   });
@@ -237,7 +243,9 @@ function register(app, deps) {
       }
       return res.redirect('/tenants');
     } catch (error) {
-      const status = error.code === 'CONFLICT' ? 409 : 500;
+      const status = error.code === 'FORBIDDEN' ? 403
+        : error.code === 'CONFLICT' ? 409
+        : 500;
       return res.status(status).json({ error: error.message || 'Could not delete tenant' });
     }
   });
@@ -463,7 +471,8 @@ function register(app, deps) {
       return res.status(404).json({ error: 'Group not found' });
     }
     const account = currentAccount(req);
-    if (!tenants.canAccessTenant(account, String(group.tenantId))) {
+    const tenant = await tenants.findById(dbo, group.tenantId);
+    if (!tenant || !tenants.canAccessTenant(account, tenant)) {
       return res.status(403).json({ error: 'You cannot access this group' });
     }
     const sessionIds = await groups.listSessionIdsForGroup(dbo, req.params.groupId);
@@ -495,8 +504,19 @@ function register(app, deps) {
     try {
       const evalSetId = await accounts.nextEvalSetId(dbo, EVAL_SET_IDS);
       const tenantId = String(req.params.id);
-      const groupId = req.body.groupId ? String(req.body.groupId).trim() : '';
-      if (groupId) {
+      let groupId = req.body.groupId ? String(req.body.groupId).trim() : '';
+      const newGroupName = String(req.body.groupName || '').trim();
+      if (groupId === '__new__') {
+        groupId = '';
+      }
+      if (!groupId && newGroupName) {
+        const created = await groups.createGroup(dbo, {
+          tenantId: tenantId,
+          name: newGroupName,
+          createdBy: currentAccount(req).id
+        });
+        groupId = String(created._id);
+      } else if (groupId) {
         const group = await groups.findById(dbo, groupId);
         if (!group || String(group.tenantId) !== tenantId) {
           return res.status(400).json({ error: 'groupId must belong to this organisation' });
@@ -664,7 +684,8 @@ function register(app, deps) {
     }
     const tenantId = tenants.sessionTenantId(session);
     const account = currentAccount(req);
-    if (!tenants.canAccessTenant(account, tenantId)) {
+    const tenant = tenantId ? await tenants.findById(dbo, tenantId) : null;
+    if (!tenant || !tenants.canAccessTenant(account, tenant)) {
       return res.status(403).json({ error: 'You cannot access this session' });
     }
     const output = await dbo.getDb().collection('Results').find({
@@ -679,24 +700,45 @@ function register(app, deps) {
       res.locals.id = req.params.id;
       return res.render('pages/tenant/board');
     }
-    const sessionDocs = await dbo.getDb().collection('Sessions').find({
+    const tenantId = String(req.params.id);
+    const filterGroupId = req.query.groupId ? String(req.query.groupId).trim() : '';
+    const sessionQuery = {
       $or: [
-        { tenantId: String(req.params.id) },
-        { schoolId: String(req.params.id) },
-        { leaderboardId: String(req.params.id) }
+        { tenantId: tenantId },
+        { schoolId: tenantId },
+        { leaderboardId: tenantId }
       ]
-    }).toArray();
+    };
+    if (filterGroupId) {
+      const group = await groups.findById(dbo, filterGroupId);
+      if (!group || String(group.tenantId) !== tenantId) {
+        return res.status(400).json({ error: 'groupId must belong to this organisation' });
+      }
+      sessionQuery.groupId = filterGroupId;
+    }
+    const sessionDocs = await dbo.getDb().collection('Sessions').find(sessionQuery).toArray();
     const sessionIds = sessionDocs.map(function(row) { return String(row._id); });
     const sessionNames = {};
+    const sessionGroups = {};
     sessionDocs.forEach(function(row) {
       sessionNames[String(row._id)] = row.name || String(row._id);
+      sessionGroups[String(row._id)] = row.groupId ? String(row.groupId) : '';
+    });
+    const groupDocs = await groups.listForTenant(dbo, tenantId);
+    const groupNames = {};
+    groupDocs.forEach(function(row) {
+      groupNames[String(row._id)] = row.name || String(row._id);
     });
     const output = await dbo.getDb().collection('Results').find({
       sessionId: { $in: sessionIds }
     }).sort({ score: -1 }).toArray();
     return res.json(output.map(function(row) {
+      const sid = String(row.sessionId || '');
+      const gid = sessionGroups[sid] || '';
       return Object.assign({}, row, {
-        sessionName: sessionNames[String(row.sessionId)] || row.sessionId || ''
+        sessionName: sessionNames[sid] || row.sessionId || '',
+        groupId: gid,
+        groupName: groupNames[gid] || ''
       });
     }));
   });
@@ -710,7 +752,8 @@ function register(app, deps) {
     if (!tenantId) {
       return res.status(400).json({ error: 'tenantId required' });
     }
-    if (!tenants.canAccessTenant(account, tenantId)) {
+    const tenant = await tenants.findById(dbo, tenantId);
+    if (!tenant || !tenants.canAccessTenant(account, tenant)) {
       return res.status(403).json({ error: 'You cannot access this organisation' });
     }
     const sessionDocs = await dbo.getDb().collection('Sessions').find({

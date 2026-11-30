@@ -15,23 +15,16 @@
     <p id="home-message" class="message"></p>
 
     <div class="home-grid" id="home-grid">
-      <section class="home-panel" id="home-org">
+      <section class="home-panel" id="home-org-users">
         <div class="home-panel-head">
-          <h2>Organisation</h2>
+          <h2>Organisation &amp; users</h2>
+          <button type="button" class="btn" id="home-open-user-modal">New user</button>
         </div>
         <dl class="detail-list home-org-details">
           <dt>Domain</dt><dd data-home-org-domain>—</dd>
           <dt>Expires</dt><dd data-home-org-expires>—</dd>
           <dt>Members</dt><dd data-home-org-members>—</dd>
         </dl>
-        <p class="home-panel-foot"><a href="/tenants/<%= tenantId %>/details">View organisation details</a></p>
-      </section>
-
-      <section class="home-panel" id="home-users">
-        <div class="home-panel-head">
-          <h2>Users</h2>
-          <button type="button" class="btn" id="home-open-user-modal">New user</button>
-        </div>
         <div id="home-pending" class="home-pending hidden">
           <h3>Pending approval</h3>
           <div class="home-table-wrap">
@@ -44,7 +37,27 @@
           </div>
         </div>
         <p class="home-empty" data-home-users-empty>No pending requests</p>
-        <p class="home-panel-foot"><a href="/tenants/<%= tenantId %>/users">View all users</a></p>
+        <p class="home-panel-foot">
+          <a href="/tenants/<%= tenantId %>/details">Organisation details</a>
+          ·
+          <a href="/tenants/<%= tenantId %>/users">View all users</a>
+        </p>
+      </section>
+
+      <section class="home-panel" id="home-groups">
+        <div class="home-panel-head">
+          <h2>Groups</h2>
+        </div>
+        <div class="home-table-wrap">
+          <table class="admin-table home-static-table" id="home-groups-table">
+            <thead>
+              <tr><th>Group</th><th>Sessions</th><th>Results</th></tr>
+            </thead>
+            <tbody data-home-groups-list></tbody>
+          </table>
+        </div>
+        <p class="home-empty hidden" data-home-groups-empty>No groups yet</p>
+        <p class="home-panel-foot"><a href="/tenants/<%= tenantId %>/sessions">Browse sessions by group</a></p>
       </section>
 
       <section class="home-panel" id="home-sessions">
@@ -55,7 +68,7 @@
         <div class="home-table-wrap">
           <table class="admin-table home-static-table" id="home-sessions-table">
             <thead>
-              <tr><th>Name</th><th>Created</th><th>Results</th></tr>
+              <tr><th>Name</th><th>Group</th><th>Results</th></tr>
             </thead>
             <tbody data-home-sessions-list></tbody>
           </table>
@@ -71,7 +84,7 @@
         <div class="home-table-wrap">
           <table class="admin-table home-static-table" id="home-leaderboard-table">
             <thead>
-              <tr><th>#</th><th>Team</th><th>Score</th><th>Session</th></tr>
+              <tr><th>#</th><th>Team</th><th>Score</th><th>Group</th></tr>
             </thead>
             <tbody data-home-leaderboard-list></tbody>
           </table>
@@ -100,6 +113,14 @@
 <dialog id="home-session-modal" class="admin-modal">
   <form method="dialog" id="home-create-session-form" class="admin-modal-card">
     <h2>Create session</h2>
+    <label for="home-session-group">Group</label>
+    <select id="home-session-group" name="groupId">
+      <option value="">No group</option>
+      <option value="__new__">Create new group…</option>
+    </select>
+    <label for="home-session-group-name" id="home-session-group-name-wrap" class="hidden">New group name
+      <input type="text" id="home-session-group-name" name="groupName" maxlength="200" placeholder="e.g. BBC">
+    </label>
     <label for="home-session-name">Session name</label>
     <input type="text" id="home-session-name" name="name" required>
     <p id="home-session-modal-message" class="message"></p>

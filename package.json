@@ -6,6 +6,8 @@
   "scripts": {
     "start": "nodemon mlgame.js",
     "migrate:tenants": "node scripts/migrate-to-tenants.js",
+    "migrate:verify": "node scripts/verify-tenant-migration.js",
+    "migrate:from-live": "./scripts/restore-live-backup.sh --migrate",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -23,6 +25,7 @@
     "dotenv": "^16.0.2",
     "ejs": "^3.1.8",
     "express": "^4.18.2",
+    "express-rate-limit": "^8.7.5",
     "express-session": "^1.17.3",
     "googleapis": "^181.0.0",
     "mongodb": "^3.6.6",

@@ -2,16 +2,18 @@
 /**
  * Migrate to the unified multi-tenant model.
  *
- * 1. Rename/copy Schools → Tenants
- * 2. Backfill tenantId on Tenants, accounts, Sessions
- * 3. Unset legacy schoolId where tenantId is set
- * 4. Leaderboards → Groups under ODI tenant
+ * 1. Rename/copy Schools → Tenants (school-edition DBs; no-op on ODI live dump)
+ * 2. Ensure ODI tenant exists
+ * 3. Backfill tenantId on Tenants and accounts (schoolId → tenantId only)
+ * 4. Backfill session tenantId from schoolId only (never from leaderboardId)
+ * 5. Leaderboards → Groups under ODI; sessions get tenantId=ODI + groupId
  *
  * Usage:
  *   node scripts/migrate-to-tenants.js
+ *   MONGO_DB=ClassificationGameMigrate node scripts/migrate-to-tenants.js
  *   ODI_TENANT_NAME="Open Data Institute" node scripts/migrate-to-tenants.js
  *
- * Safe to re-run (idempotent where possible).
+ * Safe to re-run (idempotent where possible). Prefer wipe→restore→migrate for tests.
  */
 require('dotenv').config({ path: './config.env' });
 
@@ -56,8 +58,10 @@ async function renameSchoolsToTenants(db) {
 
 async function ensureOdiTenant(db) {
   const col = db.collection('Tenants');
+  // Identify by domain / protectedKey — never hard-code _id (remigrate creates a new id).
   const existing = await col.findOne({
     $or: [
+      { protectedKey: 'odi' },
       { domain: ODI_TENANT_DOMAIN },
       { name: ODI_TENANT_NAME }
     ]
@@ -65,14 +69,24 @@ async function ensureOdiTenant(db) {
   if (existing) {
     await col.updateOne(
       { _id: existing._id },
-      { $set: { tenantId: String(existing._id), type: existing.type || 'organisation' } }
+      {
+        $set: {
+          tenantId: String(existing._id),
+          type: existing.type || 'organisation',
+          domain: existing.domain || ODI_TENANT_DOMAIN,
+          protectedKey: 'odi'
+        }
+      }
     );
+    existing.tenantId = String(existing._id);
+    existing.protectedKey = 'odi';
     return existing;
   }
   const doc = {
     name: ODI_TENANT_NAME,
     domain: ODI_TENANT_DOMAIN,
     type: 'organisation',
+    protectedKey: 'odi',
     cardset: ['1'],
     expiresAt: new Date(Date.UTC(2099, 11, 31, 23, 59, 59, 999)),
     createdBy: 'migration',
@@ -111,12 +125,18 @@ async function backfillTenantIds(db) {
 }
 
 async function backfillAccountTenantIds(db) {
-  const rows = await db.collection('accounts').find({
-    $or: [
-      { schoolId: { $exists: true, $ne: null } },
-      { tenantId: { $exists: true, $ne: null } }
-    ]
-  }).toArray();
+  let rows = [];
+  try {
+    rows = await db.collection('accounts').find({
+      $or: [
+        { schoolId: { $exists: true, $ne: null } },
+        { tenantId: { $exists: true, $ne: null } }
+      ]
+    }).toArray();
+  } catch (err) {
+    console.log('No accounts collection');
+    return;
+  }
   let n = 0;
   for (const row of rows) {
     const tenantId = asId(row.tenantId || row.schoolId);
@@ -133,28 +153,30 @@ async function backfillAccountTenantIds(db) {
   console.log('Backfilled/cleaned tenantId on accounts:', n);
 }
 
-async function backfillSessionTenantIds(db) {
-  const sessions = await db.collection('Sessions').find({}).toArray();
+/**
+ * School-edition sessions only: tenantId from schoolId.
+ * Never treat leaderboardId as tenantId — ODI boards are linked in migrateLeaderboardsToGroups.
+ */
+async function backfillSchoolSessionTenantIds(db) {
+  const sessions = await db.collection('Sessions').find({
+    schoolId: { $exists: true, $ne: null }
+  }).toArray();
   let updated = 0;
   for (const session of sessions) {
-    const tenantId = asId(session.tenantId || session.schoolId || session.leaderboardId);
-    if (!tenantId) {
+    const schoolTenantId = asId(session.tenantId || session.schoolId);
+    if (!schoolTenantId) {
       continue;
     }
-    const ops = {
-      $set: { tenantId: tenantId },
-      $unset: {}
-    };
-    if (session.schoolId) {
-      ops.$unset.schoolId = '';
-    }
-    if (!Object.keys(ops.$unset).length) {
-      delete ops.$unset;
-    }
-    await db.collection('Sessions').updateOne({ _id: session._id }, ops);
+    await db.collection('Sessions').updateOne(
+      { _id: session._id },
+      {
+        $set: { tenantId: schoolTenantId },
+        $unset: { schoolId: '' }
+      }
+    );
     updated += 1;
   }
-  console.log('Backfilled/cleaned tenantId on Sessions:', updated);
+  console.log('Backfilled school session tenantIds:', updated);
 }
 
 async function migrateLeaderboardsToGroups(db, odiTenant) {
@@ -163,11 +185,11 @@ async function migrateLeaderboardsToGroups(db, odiTenant) {
     leaderboards = await db.collection('Leaderboards').find({}).toArray();
   } catch (err) {
     console.log('No Leaderboards collection');
-    return;
+    return { created: 0, linked: 0 };
   }
   if (!leaderboards.length) {
     console.log('No Leaderboards to migrate');
-    return;
+    return { created: 0, linked: 0 };
   }
   const odiId = String(odiTenant._id);
   let created = 0;
@@ -206,6 +228,7 @@ async function migrateLeaderboardsToGroups(db, odiTenant) {
     }
   }
   console.log('Leaderboards → Groups created:', created, 'session links updated:', linked);
+  return { created: created, linked: linked };
 }
 
 async function main() {
@@ -216,16 +239,19 @@ async function main() {
     });
   });
   const db = dbo.getDb();
+  console.log('Migrating database:', process.env.MONGO_DB || '(from URI)');
 
   await renameSchoolsToTenants(db);
   await tenants.ensureIndexes(dbo);
   await groups.ensureIndexes(dbo);
 
+  // ODI tenant first so leaderboard sessions never briefly point tenantId at a board id.
+  const odiTenant = await ensureOdiTenant(db);
+
   await backfillTenantIds(db);
   await backfillAccountTenantIds(db);
-  await backfillSessionTenantIds(db);
+  await backfillSchoolSessionTenantIds(db);
 
-  const odiTenant = await ensureOdiTenant(db);
   await migrateLeaderboardsToGroups(db, odiTenant);
 
   console.log('Migration complete. ODI tenant id:', String(odiTenant._id));

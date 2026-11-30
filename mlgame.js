@@ -41,8 +41,11 @@ app.use(express.json());
 
 const accounts = require('./lib/accounts');
 const schools = require('./lib/schools');
+const tenants = require('./lib/tenants');
+const groups = require('./lib/groups');
 const access = require('./routes/access');
 const schoolRoutes = require('./routes/schools');
+const tenantRoutes = require('./routes/tenants');
 
 function currentAccount(req) {
   return req.session && req.session.account;
@@ -94,11 +97,41 @@ async function loadUsableSchool(account, schoolId) {
   return school;
 }
 
+function buildGameApi(options) {
+  const tenantId = String(options.leaderboardId || options.schoolId || options.tenantId || '');
+  const sessionId = String(options.sessionId || '');
+  const selfpaced = !sessionId || sessionId === 'selfpaced' || !tenantId;
+  const manageSession = selfpaced
+    ? '/tenants'
+    : '/tenants/' + tenantId + '/sessions/' + sessionId;
+  const legacyManage = selfpaced
+    ? '/schools'
+    : '/schools/' + tenantId + '/sessions/' + sessionId;
+  return {
+    tenantId: tenantId,
+    sessionId: sessionId === 'selfpaced' ? '' : sessionId,
+    sessionResults: selfpaced ? '' : '/tenants/' + tenantId + '/sessions/' + sessionId + '/results',
+    organisationResults: selfpaced ? '' : '/tenants/' + tenantId + '/results',
+    publicResults: selfpaced ? '' : '/public/results?tenantId=' + encodeURIComponent(tenantId),
+    sessionMeta: selfpaced ? '' : '/tenants/' + tenantId + '/sessions/' + sessionId,
+    manageSession: manageSession,
+    legacyManageSession: legacyManage,
+    postResult: '/result',
+    newGroupEntry: selfpaced ? '' : '/game/' + sessionId + '?entry=1&resetEval=1',
+    // Compatibility aliases used by older clients during the schools→tenants cutover
+    legacySessionResults: selfpaced ? '' : '/schools/' + tenantId + '/sessions/' + sessionId + '/results',
+    legacyOrganisationResults: selfpaced ? '' : '/schools/' + tenantId + '/results',
+    legacyPublicResults: selfpaced ? '' : '/schools/' + tenantId + '/public-results'
+  };
+}
+
 function gameView(options) {
+  const leaderboardId = options.leaderboardId || options.schoolId || options.tenantId || '';
   return {
     session: options.sessionId,
-    leaderboardId: options.leaderboardId || options.schoolId || '',
-    set: 1,
+    leaderboardId: leaderboardId,
+    tenantId: leaderboardId,
+    set: options.set || 1,
     evalSetId: options.evalSetId || '',
     resultId: options.resultId || '',
     isTutor: !!options.isTutor,
@@ -106,7 +139,13 @@ function gameView(options) {
     entryMode: !!options.entryMode,
     replayOnly: !!options.replayOnly,
     teamName: options.teamName || '',
-    sessionName: options.sessionName ? String(options.sessionName) : ''
+    sessionName: options.sessionName ? String(options.sessionName) : '',
+    gameApi: buildGameApi({
+      sessionId: options.sessionId,
+      leaderboardId: leaderboardId,
+      tenantId: leaderboardId,
+      schoolId: leaderboardId
+    })
   };
 }
 
@@ -114,10 +153,13 @@ function renderGame(req, res, data, options) {
   options = options || {};
   const entryMode = !!options.entryMode;
   const isTutor = !!options.isTutor;
+  const tenantId = tenants.sessionTenantId(data) || schools.sessionSchoolId(data);
   res.render('pages/game', gameView({
     sessionId: data._id,
-    leaderboardId: schools.sessionSchoolId(data),
+    leaderboardId: tenantId,
+    tenantId: tenantId,
     evalSetId: data.evalSetId || '',
+    set: options.set || data.chosenSet || 1,
     isTutor: isTutor,
     requireEvaluationPin: false,
     entryMode: entryMode,
@@ -166,6 +208,7 @@ app.get('/', async function(req, res) {
 });
 
 access.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
+tenantRoutes.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
 schoolRoutes.register(app, { dbo: dbo, ObjectId: ObjectId, currentAccount: currentAccount, wantsJson: wantsJson });
 
 app.use('/private', ensureAuthenticated);
@@ -355,9 +398,13 @@ app.get('/result/:resultId/tree', function(req, res) {
           return res.status(404).render("errors/404");
         }
         function renderReplay(lbdata) {
+          var tenantId = lbdata
+            ? (tenants.sessionTenantId(lbdata) || schools.sessionSchoolId(lbdata))
+            : '';
           res.render('pages/game', gameView({
             sessionId: data.sessionId,
-            leaderboardId: lbdata ? schools.sessionSchoolId(lbdata) : '',
+            leaderboardId: tenantId,
+            tenantId: tenantId,
             evalSetId: data.evalSetId || (lbdata && lbdata.evalSetId) || '',
             resultId: req.params.resultId,
             isTutor: true,
@@ -477,7 +524,10 @@ dbo.connectToServer(function(err) {
     process.exit();
   }
 
-  schools.ensureIndexes(dbo).catch(function(error) {
+  Promise.all([
+    tenants.ensureIndexes(dbo),
+    groups.ensureIndexes(dbo)
+  ]).catch(function(error) {
     console.error(error);
   });
   accounts.ensureAdmin(dbo).catch(function(error) {

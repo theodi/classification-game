@@ -290,16 +290,22 @@ function register(app, deps) {
   app.post('/schools/:id/sessions', requireTeacher, loadSchoolAccess, async function(req, res) {
     try {
       const evalSetId = await accounts.nextEvalSetId(dbo, EVAL_SET_IDS);
+      const tenantId = String(req.params.id);
+      const groupId = req.body.groupId ? String(req.body.groupId).trim() : '';
       const data = {
         name: String(req.body.name || '').trim().slice(0, 200),
-        schoolId: String(req.params.id),
-        leaderboardId: String(req.params.id),
+        tenantId: tenantId,
+        schoolId: tenantId,
+        leaderboardId: tenantId,
         hidePublic: 'off',
         evalSetId: evalSetId,
         packId: 'group1',
         createdBy: currentAccount(req).id,
         createdAt: new Date()
       };
+      if (groupId) {
+        data.groupId = groupId;
+      }
       if (!data.name) {
         return res.status(400).json({ error: 'Enter a session name' });
       }

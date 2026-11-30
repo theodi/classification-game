@@ -79,10 +79,11 @@
     </footer>
   </div>
 <script type="text/javascript">
-  var group = 1;
+  var group = <%= typeof set !== 'undefined' && set ? Number(set) || 1 : 1 %>;
   var requireEvaluationPin = <%= requireEvaluationPin %>;
   var sessionId = '<%= session %>';
   var leaderboardId = '<%= leaderboardId %>';
+  var tenantId = '<%= typeof tenantId !== 'undefined' && tenantId ? tenantId : leaderboardId %>';
   var resultId = '<%= resultId %>';
   var isTutor = <%= isTutor ? 'true' : 'false' %>;
   var entryMode = <%= entryMode ? 'true' : 'false' %>;
@@ -94,6 +95,7 @@
   var attempt = 0;
   var storage = {};
   var predictions = {};
+  window.GAME_API = <%- JSON.stringify(typeof gameApi !== 'undefined' && gameApi ? gameApi : {}) %>;
   const randomPin = Math.floor(10000 + Math.random() * 90000);
   let requiredPasscode = 0;
 

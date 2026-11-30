@@ -157,11 +157,11 @@
   <%
     var showTutorLbChrome = (typeof isTutor !== 'undefined' && isTutor) ||
       (typeof user !== 'undefined' && user && (user.type === 'teacher' || user.type === 'admin'));
-    var manageSessionHref = '/schools';
-    if (typeof user !== 'undefined' && user && user.schoolId) {
-      manageSessionHref = '/schools/' + user.schoolId;
-    }
-    if (typeof leaderboardId !== 'undefined' && leaderboardId && typeof session !== 'undefined' && session && session !== 'selfpaced') {
+    var manageSessionHref = (typeof gameApi !== 'undefined' && gameApi && gameApi.legacyManageSession)
+      ? gameApi.legacyManageSession
+      : ((typeof gameApi !== 'undefined' && gameApi && gameApi.manageSession) ? gameApi.manageSession : '/schools');
+    if ((!manageSessionHref || manageSessionHref === '/tenants' || manageSessionHref === '/schools') &&
+        typeof leaderboardId !== 'undefined' && leaderboardId && typeof session !== 'undefined' && session && session !== 'selfpaced') {
       manageSessionHref = '/schools/' + leaderboardId + '/sessions/' + session;
     }
     var sessionNameLabel = (typeof sessionName !== 'undefined' && sessionName) ? String(sessionName) : '';

@@ -1215,7 +1215,10 @@ function startFreshGroupSubmission() {
 			return;
 		}
 		wipeSessionLocalPlayState();
-		var url = '/game/' + encodeURIComponent(String(sessionId)) + '?entry=1&resetEval=1';
+		var url = gameApiUrl(
+			'newGroupEntry',
+			'/game/' + encodeURIComponent(String(sessionId)) + '?entry=1&resetEval=1'
+		);
 		window.location.assign(url);
 	};
 	if (typeof gameConfirm === 'function') {
@@ -1349,6 +1352,14 @@ function setSessionLeaderboardName(name) {
 	el.classList.toggle('hidden', !show);
 }
 
+function gameApiUrl(key, fallback) {
+	var api = (typeof window !== 'undefined' && window.GAME_API) ? window.GAME_API : {};
+	if (api && api[key]) {
+		return api[key];
+	}
+	return fallback || '';
+}
+
 function fillSessionLeaderboardName() {
 	var existing = (typeof sessionName !== 'undefined' && sessionName) ? String(sessionName).trim() : '';
 	if (existing) {
@@ -1366,7 +1377,11 @@ function fillSessionLeaderboardName() {
 	if (!isTeacherView || !leaderboardId || !sessionId || sessionId === 'selfpaced') {
 		return;
 	}
-	$.getJSON('/schools/' + leaderboardId + '/sessions/' + sessionId)
+	var metaUrl = gameApiUrl('sessionMeta', '/schools/' + leaderboardId + '/sessions/' + sessionId);
+	if (!metaUrl) {
+		return;
+	}
+	$.getJSON(metaUrl)
 		.done(function(data) {
 			if (data && data.name) {
 				setSessionLeaderboardName(data.name);
@@ -1385,20 +1400,50 @@ function loadLeaderboards() {
 	destroyLeaderboardDataTable('public');
 	$('#organisation-leaderboard-body').html('');
 	$('#public-leaderboard-body').html('');
-	$.getJSON('/schools/' + leaderboardId + '/sessions/' + sessionId + '/results')
-		.done(function(data) {
-			renderLeaderboard(mergeSessionLeaderboardRows(data, getLocalSessionLeaderboardRows()), 'session');
-			renderSessionLeaderboardPending();
-		})
-		.fail(function() {
-			renderSessionLeaderboardFromLocal();
+	var sessionResultsUrl = gameApiUrl(
+		'sessionResults',
+		'/schools/' + leaderboardId + '/sessions/' + sessionId + '/results'
+	);
+	var organisationResultsUrl = gameApiUrl(
+		'organisationResults',
+		'/schools/' + leaderboardId + '/results'
+	);
+	var publicResultsUrl = gameApiUrl(
+		'publicResults',
+		'/schools/' + leaderboardId + '/public-results'
+	);
+	if (sessionResultsUrl) {
+		$.getJSON(sessionResultsUrl)
+			.done(function(data) {
+				renderLeaderboard(mergeSessionLeaderboardRows(data, getLocalSessionLeaderboardRows()), 'session');
+				renderSessionLeaderboardPending();
+			})
+			.fail(function() {
+				var legacy = gameApiUrl('legacySessionResults');
+				if (legacy && legacy !== sessionResultsUrl) {
+					$.getJSON(legacy)
+						.done(function(data) {
+							renderLeaderboard(mergeSessionLeaderboardRows(data, getLocalSessionLeaderboardRows()), 'session');
+							renderSessionLeaderboardPending();
+						})
+						.fail(function() {
+							renderSessionLeaderboardFromLocal();
+						});
+				} else {
+					renderSessionLeaderboardFromLocal();
+				}
+			});
+	}
+	if (organisationResultsUrl) {
+		$.getJSON(organisationResultsUrl, function(data) {
+			renderLeaderboard(data, 'organisation');
 		});
-	$.getJSON('/schools/' + leaderboardId + '/results', function(data) {
-		renderLeaderboard(data, 'organisation');
-	});
-	$.getJSON('/schools/' + leaderboardId + '/public-results', function(data) {
-		renderLeaderboard(data, 'public');
-	});
+	}
+	if (publicResultsUrl) {
+		$.getJSON(publicResultsUrl, function(data) {
+			renderLeaderboard(data, 'public');
+		});
+	}
 }
 
 function toggleContent(button) {

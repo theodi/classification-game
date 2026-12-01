@@ -231,6 +231,37 @@ function demoRearrangeBrowseCards(done) {
 	});
 }
 
+function demoSortBrowseCardsByBeds(done) {
+	whenBrowseFrameReady(function(win) {
+		if (!win || !win.document) {
+			if (typeof done === 'function') done();
+			return;
+		}
+		var select = win.document.getElementById('browse-sort-by');
+		if (!select) {
+			if (typeof done === 'function') done();
+			return;
+		}
+		pulseBrowseFrameSelectors(['#browse-sort-by', '#browse-sort-dir']);
+		setTimeout(function() {
+			if (!guideActive) {
+				return;
+			}
+			var hasBeds = Array.prototype.some.call(select.options, function(opt) {
+				return opt.value === 'beds';
+			});
+			if (hasBeds) {
+				select.value = 'beds';
+				select.dispatchEvent(new Event('change', { bubbles: true }));
+			}
+			pulseBrowseFrameSelectors(['#browse-sort-by', '#browse-sort-dir']);
+			if (typeof done === 'function') {
+				setTimeout(done, 900);
+			}
+		}, 900);
+	});
+}
+
 function browseTableBedsColumnIndex(win) {
 	var features = (win && win.GAME_FEATURES) || [];
 	var bedsIdx = -1;
@@ -780,6 +811,18 @@ function getExploreDataSteps() {
 				});
 			},
 			ms: 5500
+		},
+		{
+			message: 'Sort by puts the cards in order of any factor, such as Bedrooms. The arrows flip between ascending and descending.',
+			pulse: ['[data-browse-tab="browse-cards"]'],
+			async: true,
+			fill: function(done) {
+				setGuideFloatOverModal(true);
+				whenBrowseFrameReady(function() {
+					demoSortBrowseCardsByBeds(done);
+				});
+			},
+			ms: 6000
 		},
 		{
 			message: 'Table view lists every feature. Click a column header to re-order the rows.',

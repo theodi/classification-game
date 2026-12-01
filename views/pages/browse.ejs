@@ -68,6 +68,30 @@
         width: auto;
         max-width: 11rem;
       }
+      .browse-sort {
+        flex: 0 0 auto;
+        display: none;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.4rem;
+        font-size: 0.85rem;
+      }
+      .browse-sort:not(.hidden) { display: flex; }
+      .browse-sort label { margin: 0; font-weight: 600; }
+      html .browse-sort select,
+      html .browse-sort button {
+        box-sizing: border-box;
+        height: 2rem;
+        margin: 0;
+        padding: 0 0.6rem;
+        font-size: 0.85rem;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        border-width: 2px;
+        border-style: solid;
+      }
+      html .browse-sort select { padding-right: 0.35rem; border-color: var(--color-dark-blue, #072589); }
       #browse-cards {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
@@ -303,6 +327,11 @@
     <% } %>
     <div class="main-content">
         <% if (embed) { %>
+        <div id="browse-sort" class="browse-sort hidden">
+          <label for="browse-sort-by">Sort by</label>
+          <select id="browse-sort-by"></select>
+          <button type="button" id="browse-sort-dir" aria-label="Toggle sort direction" title="Toggle sort direction">&#9650; Ascending</button>
+        </div>
         <section id="browse-cards" class="hidden" aria-label="Card view"></section>
         <% } %>
         <%- include('../partials/tableView') %>
@@ -331,9 +360,66 @@
           return '';
         }
 
-        function renderBrowseCards(cardList) {
+        var browseSort = { key: 'index', dir: 'asc' };
+        var browseCardList = [];
+
+        function sortedBrowseCards() {
+          var key = browseSort.key;
+          var factor = browseSort.dir === 'desc' ? -1 : 1;
+          return browseCardList.slice().sort(function(a, b) {
+            var av = a[key];
+            var bv = b[key];
+            var aMissing = av === undefined || av === null || av === '';
+            var bMissing = bv === undefined || bv === null || bv === '';
+            if (aMissing || bMissing) {
+              if (aMissing && bMissing) return 0;
+              return aMissing ? 1 : -1; // blanks always last
+            }
+            var an = Number(av);
+            var bn = Number(bv);
+            var cmp = (!isNaN(an) && !isNaN(bn))
+              ? an - bn
+              : String(av).localeCompare(String(bv), undefined, { sensitivity: 'base', numeric: true });
+            if (cmp === 0) cmp = Number(a.index) - Number(b.index);
+            return cmp * factor;
+          });
+        }
+
+        function updateBrowseSortDirLabel() {
+          var btn = document.getElementById('browse-sort-dir');
+          if (!btn) return;
+          btn.innerHTML = browseSort.dir === 'asc' ? '&#9650; Ascending' : '&#9660; Descending';
+        }
+
+        function initBrowseSort() {
+          var select = document.getElementById('browse-sort-by');
+          var btn = document.getElementById('browse-sort-dir');
+          if (!select || !btn) return;
+          var options = [{ key: 'index', label: 'Card number' }, { key: 'city', label: 'City' }];
+          (window.GAME_FEATURES || []).forEach(function(feature) {
+            if (feature.column === 'city') return;
+            options.push({ key: feature.column, label: feature.label });
+          });
+          select.innerHTML = options.map(function(o) {
+            return '<option value="' + o.key + '">' + o.label + '</option>';
+          }).join('');
+          select.value = browseSort.key;
+          select.addEventListener('change', function() {
+            browseSort.key = select.value;
+            renderBrowseCards();
+          });
+          btn.addEventListener('click', function() {
+            browseSort.dir = browseSort.dir === 'asc' ? 'desc' : 'asc';
+            updateBrowseSortDirLabel();
+            renderBrowseCards();
+          });
+          updateBrowseSortDirLabel();
+        }
+
+        function renderBrowseCards() {
           var host = document.getElementById('browse-cards');
           if (!host) return;
+          var cardList = sortedBrowseCards();
           var features = window.GAME_FEATURES || [];
           host.innerHTML = cardList.map(function(data) {
             var rows = features.map(function(feature) {
@@ -368,6 +454,8 @@
           });
           var target = document.getElementById(id);
           if (target) target.classList.remove('hidden');
+          var sortBar = document.getElementById('browse-sort');
+          if (sortBar) sortBar.classList.toggle('hidden', id !== 'browse-cards');
           if (!embedMode) return;
           requestAnimationFrame(function() {
             if (id === 'table' && typeof fitEmbedTable === 'function') {
@@ -403,7 +491,9 @@
                 const cards = filterPack(packCards, queryParamArray);
                 chartData = cards;
                 if (embedMode) {
-                  renderBrowseCards(cards);
+                  browseCardList = cards;
+                  initBrowseSort();
+                  renderBrowseCards();
                 }
                 renderCardsTable(cards);
                 renderChart();

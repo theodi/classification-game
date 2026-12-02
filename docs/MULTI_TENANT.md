@@ -107,7 +107,7 @@ What migrate does:
 ### Session open submission
 
 ```bash
-npm run migrate:sessions   # sets openSubmission=false (no dates) on every session that has no value yet
+npm run migrate:sessions   # sets openSubmission=false on every session that has no value yet (existing dates are kept; optional, as a missing value already means not open)
 ```
 
 Run it once when deploying the self submission window. **All existing sessions, including ODI ones, become not open**, so previously public ODI game links will require sign-in until a manager ticks "Open for self submission" (with a start, and optionally no end for ODI) on the sessions that should stay public.

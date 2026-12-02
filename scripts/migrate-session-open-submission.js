@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Set every existing session to "not open for self submission" with no dates.
+ * Set every existing session to "not open for self submission" and leave any existing
+ * startTime/endTime values untouched (older sessions already carry them).
  *
  * Sessions without the openSubmission field are already treated as not open by the app; this
  * script just makes it explicit. Not-open sessions can only be loaded and submitted to by
@@ -30,7 +31,7 @@ async function main() {
   const total = await sessions.countDocuments({});
   const result = await sessions.updateMany(
     { openSubmission: { $exists: false } },
-    { $set: { openSubmission: false }, $unset: { startTime: '', endTime: '' } }
+    { $set: { openSubmission: false } }
   );
   const open = await sessions.countDocuments({ openSubmission: true });
   console.log('Sessions:', total, '| set to not open:', result.modifiedCount, '| already open:', open);

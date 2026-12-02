@@ -131,7 +131,8 @@ function renderSessionsTable(rows) {
     tr.innerHTML =
       '<td>' + esc(session.name || '') + '</td>' +
       '<td>' + esc(groupNames[gid] || '—') + '</td>' +
-      '<td>' + esc(formatCreatedAt(session.createdAt || session.startTime)) + '</td>' +
+      '<td>' + esc(formatCreatedAt(session.createdAt)) + '</td>' +
+      '<td>' + esc(SessionWindow.summary(session)) + '</td>' +
       '<td>' + esc(session._resultCount) + '</td>';
     body.appendChild(tr);
   });
@@ -149,7 +150,8 @@ function renderSessionsTable(rows) {
 function loadSessions() {
   return Promise.all([
     jsonFetch('/tenants/' + window.TENANT_ID + '/sessions'),
-    jsonFetch('/tenants/' + window.TENANT_ID + '/groups')
+    jsonFetch('/tenants/' + window.TENANT_ID + '/groups'),
+    jsonFetch('/tenants/' + window.TENANT_ID)
   ]).then(function(parts) {
     var rows = parts[0];
     allGroups = parts[1] || [];
@@ -214,6 +216,7 @@ document.getElementById('open-session-modal').addEventListener('click', function
     true
   );
   syncSessionNewGroupField();
+  SessionAccessForm.load({});
   openModal(sessionModal);
   document.getElementById('session-name').focus();
 });
@@ -228,6 +231,12 @@ document.getElementById('create-session-form').addEventListener('submit', functi
   var payload = {
     name: document.getElementById('session-name').value
   };
+  var access = SessionAccessForm.collect();
+  if (access.error) {
+    message('session-modal-message', access.error);
+    return;
+  }
+  Object.assign(payload, access.payload);
   var groupId = document.getElementById('session-group').value;
   if (groupId === '__new__') {
     var groupName = document.getElementById('session-group-name').value.trim();
@@ -256,4 +265,5 @@ document.getElementById('create-session-form').addEventListener('submit', functi
   });
 });
 
+SessionAccessForm.init();
 loadSessions();

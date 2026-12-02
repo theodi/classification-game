@@ -18,6 +18,7 @@ const accounts = require('./lib/accounts');
 const tenants = require('./lib/tenants');
 const groups = require('./lib/groups');
 const results = require('./lib/results');
+const sessionRules = require('./lib/sessions');
 const csrf = require('./lib/csrf');
 const access = require('./routes/access');
 const tenantRoutes = require('./routes/tenants');
@@ -162,16 +163,42 @@ function renderGame(req, res, data, options) {
   }));
 }
 
-async function sessionTenantActive(sessionDoc) {
+/**
+ * Decide whether this request may load or submit to a session (open window, or a signed-in
+ * member of the owning organisation). Returns { tenant, access }.
+ */
+async function sessionAccessFor(req, sessionDoc) {
   const tenantId = tenants.sessionTenantId(sessionDoc);
-  if (!tenantId) {
-    return null;
+  const tenant = tenantId ? await tenants.findById(dbo, tenantId) : null;
+  const access = sessionRules.canAccessSession({
+    session: sessionDoc,
+    tenant: tenant,
+    account: currentAccount(req)
+  });
+  return { tenant: tenant, access: access };
+}
+
+function sessionAccessDenied(req, res, sessionDoc, access) {
+  if (access.reason === 'tenant_expired') {
+    return wantsJson(req)
+      ? res.status(403).json({ error: access.message })
+      : organisationExpired(res);
   }
-  const tenant = await tenants.findById(dbo, tenantId);
-  if (!tenant || tenants.isExpired(tenant)) {
-    return null;
+  if (wantsJson(req)) {
+    return res.status(access.status || 403).json({ error: access.message });
   }
-  return tenant;
+  if (access.reason === 'login_required') {
+    return res.redirect('/login?next=' + encodeURIComponent('/game/' + sessionDoc._id));
+  }
+  res.locals.pageTitle = 'Session unavailable';
+  return res.status(access.status || 403).render('pages/session/closed', {
+    reason: access.reason,
+    returnTo: '/game/' + sessionDoc._id,
+    message: access.message,
+    sessionName: sessionDoc.name || '',
+    startTime: sessionDoc.startTime || null,
+    endTime: sessionDoc.endTime || null
+  });
 }
 
 app.get('/', async function(req, res) {
@@ -248,10 +275,11 @@ app.get('/game/:id', async function(req, res) {
     if (!data) {
       return res.status(404).render('errors/404');
     }
-    const tenant = await sessionTenantActive(data);
-    if (!tenant) {
-      return organisationExpired(res);
+    const gate = await sessionAccessFor(req, data);
+    if (!gate.access.ok) {
+      return sessionAccessDenied(req, res, data, gate.access);
     }
+    const tenant = gate.tenant;
     if (entryMode) {
       const account = currentAccount(req);
       if (!tenants.canUseTenant(account, tenant)) {
@@ -460,9 +488,9 @@ app.post('/result', resultSubmitLimiter, async function(req, res) {
     if (!sessionDoc) {
       return res.status(403).send("Result not accepted");
     }
-    const tenant = await sessionTenantActive(sessionDoc);
-    if (!tenant) {
-      return res.status(403).send(tenants.EXPIRED_MESSAGE);
+    const gate = await sessionAccessFor(req, sessionDoc);
+    if (!gate.access.ok) {
+      return res.status(gate.access.status || 403).send(gate.access.message);
     }
   }
   result.accountId = account ? String(account.id) : null;

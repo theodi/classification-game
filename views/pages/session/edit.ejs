@@ -14,6 +14,7 @@
       <form id="lform" class="detail-form">
         <label for="name">Session name</label>
         <input type="text" id="name" name="name" required>
+        <%- include('../../partials/sessionAccessForm') %>
         <dl class="detail-list">
           <dt>Created</dt><dd id="createdAt">—</dd>
         </dl>
@@ -24,6 +25,12 @@
     </section>
   </div>
 </section>
+<script src="/js/session-window.js"></script>
+<script>
+window.TENANT_ID = '<%= id %>';
+window.SESSION_ID = '<%= sessionId %>';
+</script>
+<script src="/js/session-access-form.js"></script>
 <script>
 var tenantId = '<%= id %>';
 var sessionId = '<%= sessionId %>';
@@ -31,6 +38,7 @@ fetch('/tenants/' + tenantId + '/sessions/' + sessionId, { headers: { 'Accept': 
   .then(function(r) { return r.json(); })
   .then(function(data) {
     document.getElementById('name').value = data.name || '';
+    SessionAccessForm.load(data);
     if (data.createdAt) {
       var date = new Date(data.createdAt);
       document.getElementById('createdAt').textContent = Number.isNaN(date.getTime())
@@ -38,12 +46,18 @@ fetch('/tenants/' + tenantId + '/sessions/' + sessionId, { headers: { 'Accept': 
         : date.toISOString().slice(0, 10);
     }
   });
+SessionAccessForm.init();
 document.getElementById('lform').addEventListener('submit', function(e) {
   e.preventDefault();
+  var access = SessionAccessForm.collect();
+  if (access.error) {
+    document.getElementById('res').textContent = access.error;
+    return;
+  }
   fetch('/tenants/' + tenantId + '/sessions/' + sessionId, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({ name: document.getElementById('name').value })
+    body: JSON.stringify(Object.assign({ name: document.getElementById('name').value }, access.payload))
   }).then(function(response) {
     document.getElementById('res').textContent = response.ok ? 'Session updated' : 'Error updating session';
   }).catch(function() {

@@ -17,6 +17,7 @@
 const accounts = require('../lib/accounts');
 const tenants = require('../lib/tenants');
 const groups = require('../lib/groups');
+const sessionRules = require('../lib/sessions');
 const mail = require('../lib/mail');
 
 const EVAL_SET_IDS = Array.from({ length: 20 }, function(_, index) {
@@ -110,6 +111,14 @@ function register(app, deps) {
 
   function sessionBelongsToTenant(session, tenantId) {
     return tenants.sessionTenantId(session) === String(tenantId);
+  }
+
+  /** Session document plus its computed self submission state (not_open, not_started, open_window, ended). */
+  function withSessionState(session) {
+    return Object.assign({}, session, {
+      openSubmission: sessionRules.isOpenSubmission(session),
+      state: sessionRules.sessionWindowState(session)
+    });
   }
 
   // --- Tenants ---
@@ -497,7 +506,7 @@ function register(app, deps) {
         { leaderboardId: String(req.params.id) }
       ]
     }).sort({ createdAt: -1, name: 1 }).toArray();
-    return res.json(rows);
+    return res.json(rows.map(withSessionState));
   });
 
   app.post('/tenants/:id/sessions', requireManager, loadTenantAccess, async function(req, res) {
@@ -522,6 +531,12 @@ function register(app, deps) {
           return res.status(400).json({ error: 'groupId must belong to this organisation' });
         }
       }
+      let access;
+      try {
+        access = sessionRules.parseSessionAccess(req.body, { isOdi: tenants.isOdiTenant(req.tenant) });
+      } catch (validation) {
+        return res.status(validation.statusCode || 400).json({ error: validation.message });
+      }
       const data = {
         name: String(req.body.name || '').trim().slice(0, 200),
         tenantId: tenantId,
@@ -529,9 +544,16 @@ function register(app, deps) {
         hidePublic: req.body.hidePublic === 'on' ? 'on' : 'off',
         evalSetId: evalSetId,
         packId: req.body.packId || 'group1',
+        openSubmission: access.openSubmission,
         createdBy: currentAccount(req).id,
         createdAt: new Date()
       };
+      if (access.openSubmission) {
+        data.startTime = access.startTime;
+        if (access.endTime) {
+          data.endTime = access.endTime;
+        }
+      }
       if (groupId) {
         data.groupId = groupId;
       }
@@ -541,7 +563,7 @@ function register(app, deps) {
       const result = await dbo.getDb().collection('Sessions').insertOne(data);
       data._id = result.insertedId;
       if (wantsJson(req)) {
-        return res.status(201).json(data);
+        return res.status(201).json(withSessionState(data));
       }
       return res.redirect('/tenants/' + tenantId + '/sessions/' + data._id);
     } catch (error) {
@@ -569,7 +591,7 @@ function register(app, deps) {
       return res.status(404).json({ error: 'Session not found' });
     }
     if (wantsJson(req)) {
-      return res.json(session);
+      return res.json(withSessionState(session));
     }
     res.locals.pageTitle = session.name || 'Session';
     res.locals.id = req.params.id;
@@ -618,6 +640,32 @@ function register(app, deps) {
         update.groupId = groupId;
       } else {
         unset.groupId = '';
+      }
+    }
+    const touchesAccess = req.body.openSubmission !== undefined ||
+      req.body.startTime !== undefined ||
+      req.body.endTime !== undefined;
+    if (touchesAccess) {
+      let access;
+      try {
+        access = sessionRules.parseSessionAccess(req.body, {
+          isOdi: tenants.isOdiTenant(req.tenant),
+          existing: existing
+        });
+      } catch (validation) {
+        return res.status(validation.statusCode || 400).json({ error: validation.message });
+      }
+      update.openSubmission = access.openSubmission;
+      if (access.openSubmission) {
+        update.startTime = access.startTime;
+        if (access.endTime) {
+          update.endTime = access.endTime;
+        } else {
+          unset.endTime = '';
+        }
+      } else {
+        unset.startTime = '';
+        unset.endTime = '';
       }
     }
     if (!Object.keys(update).length && !Object.keys(unset).length) {

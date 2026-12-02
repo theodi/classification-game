@@ -21,13 +21,14 @@
 
     <div class="panel-split">
       <section class="page-panel" id="details-section">
-        <h2>Session name</h2>
+        <h2>Session details</h2>
         <form id="session-name-form" class="detail-form">
           <label for="session-name">Name</label>
           <input id="session-name" name="name" required>
+          <%- include('../../partials/sessionAccessForm') %>
           <p id="details-message" class="message"></p>
           <div class="form-actions">
-            <button type="submit">Save name</button>
+            <button type="submit">Save</button>
           </div>
         </form>
       </section>
@@ -128,6 +129,8 @@
   window.TENANT_ID = '<%= id %>';
   window.SESSION_ID = '<%= sessionId %>';
 </script>
+<script src="/js/session-window.js"></script>
+<script src="/js/session-access-form.js"></script>
 <script src="/js/player-name.js"></script>
 <script src="/js/tree-score.js"></script>
 <script src="/js/session-tree.js"></script>

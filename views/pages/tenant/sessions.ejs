@@ -30,6 +30,7 @@
             <th>Name</th>
             <th>Group</th>
             <th>Created</th>
+            <th>Self submission</th>
             <th>Results</th>
           </tr>
         </thead>
@@ -55,6 +56,7 @@
     </label>
     <label for="session-name">Session name</label>
     <input type="text" id="session-name" name="name" required>
+    <%- include('../../partials/sessionAccessForm') %>
     <p id="session-modal-message" class="message"></p>
     <div class="form-actions">
       <button type="submit" value="confirm">Create session</button>
@@ -63,6 +65,8 @@
   </form>
 </dialog>
 
+<script src="/js/session-window.js"></script>
 <script>window.TENANT_ID = '<%= tenantId %>';</script>
+<script src="/js/session-access-form.js"></script>
 <script src="/js/tenant-sessions.js"></script>
 <%- include('../../partials/footer') %>

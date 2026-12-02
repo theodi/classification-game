@@ -103,6 +103,7 @@ function loadSession() {
       evalSetLabel.textContent = 'Evaluation set ' + evalSetMatch[1];
       evalSetLabel.hidden = false;
     }
+    SessionAccessForm.load(session);
     var current = document.querySelector('.breadcrumbs [aria-current="page"]');
     if (current) {
       current.textContent = session.name || 'Session';
@@ -354,10 +355,15 @@ document.getElementById('invite-form').addEventListener('submit', function(event
 
 document.getElementById('session-name-form').addEventListener('submit', function(event) {
   event.preventDefault();
+  var access = SessionAccessForm.collect();
+  if (access.error) {
+    message('details-message', access.error);
+    return;
+  }
   jsonFetch('/tenants/' + window.TENANT_ID + '/sessions/' + window.SESSION_ID, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: document.getElementById('session-name').value })
+    body: JSON.stringify(Object.assign({ name: document.getElementById('session-name').value }, access.payload))
   }).then(function() {
     message('details-message', 'Saved');
     return loadSession();
@@ -379,6 +385,7 @@ document.getElementById('delete-session').addEventListener('click', function() {
     });
 });
 
+SessionAccessForm.init();
 bindGroupTreeUi();
 if (typeof bindPlayerNameInput === 'function') {
   bindPlayerNameInput(document.getElementById('group-team'));

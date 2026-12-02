@@ -123,6 +123,7 @@
     </label>
     <label for="home-session-name">Session name</label>
     <input type="text" id="home-session-name" name="name" required>
+    <%- include('../../partials/sessionAccessForm') %>
     <p id="home-session-modal-message" class="message"></p>
     <div class="form-actions">
       <button type="submit" value="confirm">Create session</button>
@@ -131,6 +132,8 @@
   </form>
 </dialog>
 
+<script src="/js/session-window.js"></script>
 <script>window.TENANT_ID = '<%= tenantId %>';</script>
+<script src="/js/session-access-form.js"></script>
 <script src="/js/tenant-home.js"></script>
 <%- include('../../partials/footer') %>

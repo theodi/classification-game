@@ -27,6 +27,22 @@ ODI live data is **one tenant** with **many Groups**: each former `Leaderboards`
 | Tenant manager / teacher | `teacher` | Own tenant via `tenantId` / `schoolId` |
 | Player | `selfpaced` or anonymous link | Play via `/game/:sessionId` |
 
+## Session access (self submission)
+
+Rules live in `lib/sessions.js` and are enforced on `GET /game/:id` and `POST /result`.
+
+| Session setting | Who can load the game and submit |
+|-----------------|----------------------------------|
+| `openSubmission: false` (default; missing field counts as false) | Signed-in members of the owning tenant (and platform admins). Anonymous users get 401 / a redirect to `/login?next=...`; other tenants get 403. |
+| `openSubmission: true` | Anyone, without signing in, between `startTime` and `endTime`. Outside the window only signed-in members of the tenant can use it; anonymous users get 403 and a "closed / not open yet" page. |
+
+- **Open sessions need a start and an end.** Defaults when creating: start = now, end = now + 24h.
+- **Non-ODI tenants:** the end must be after the start and at most **72 hours** after it.
+- **ODI tenant only:** the end may be left blank, so the session is open permanently (no login).
+- Not-open sessions store no dates. Unticking the box clears them.
+- Expired tenants are always blocked.
+- `PUT /tenants/:id/sessions/:sessionId` accepts `openSubmission`, `startTime`, `endTime` (ISO UTC) and re-validates the merged window, so one field cannot be edited past the 72h cap. Session JSON includes a computed `state`: `not_open`, `not_started`, `open_window` or `ended`.
+
 ## API surface
 
 Canonical:
@@ -87,5 +103,13 @@ What migrate does:
 3. Backfills `tenantId` on Tenants and accounts; school sessions from `schoolId` only (**never** sets `tenantId` from `leaderboardId`)
 4. Migrates `Leaderboards` → `Groups` under ODI and sets each matching session’s `tenantId` + `groupId`
 5. Leaves `leaderboardId` and the `Leaderboards` collection in place for dual-read/debug until you choose to archive them
+
+### Session open submission
+
+```bash
+npm run migrate:sessions   # sets openSubmission=false (no dates) on every session that has no value yet
+```
+
+Run it once when deploying the self submission window. **All existing sessions, including ODI ones, become not open**, so previously public ODI game links will require sign-in until a manager ticks "Open for self submission" (with a start, and optionally no end for ODI) on the sessions that should stay public.
 
 Verify asserts: one ODI tenant, Groups === Leaderboards, every leaderboard session linked correctly, all Results still resolve to Sessions.

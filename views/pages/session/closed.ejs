@@ -1,0 +1,26 @@
+<%- include('../../partials/header') %>
+<section class="content-block white">
+  <div class="container">
+    <div class="page-title"><h1>This session is not available</h1></div>
+    <section class="page-panel">
+      <p><%= message %><% if (sessionName) { %> (<strong><%= sessionName %></strong>)<% } %>.</p>
+      <% if (startTime || endTime) { %>
+        <p>
+          Open for self submission
+          <% if (startTime) { %>from <time datetime="<%= new Date(startTime).toISOString() %>" data-local-time><%= new Date(startTime).toUTCString() %></time><% } %>
+          <% if (endTime) { %>until <time datetime="<%= new Date(endTime).toISOString() %>" data-local-time><%= new Date(endTime).toUTCString() %></time><% } %>.
+        </p>
+      <% } %>
+      <p>If you belong to the organisation that runs this session, <a href="/login?next=<%= encodeURIComponent(typeof returnTo !== 'undefined' ? returnTo : '/') %>">sign in</a> to play it. Otherwise ask your tutor to reopen the session.</p>
+    </section>
+  </div>
+</section>
+<script>
+  document.querySelectorAll('time[data-local-time]').forEach(function(el) {
+    var date = new Date(el.getAttribute('datetime'));
+    if (!Number.isNaN(date.getTime())) {
+      el.textContent = date.toLocaleString();
+    }
+  });
+</script>
+<%- include('../../partials/footer') %>

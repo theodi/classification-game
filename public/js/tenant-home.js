@@ -324,6 +324,7 @@ document.getElementById('home-open-session-modal').addEventListener('click', fun
   document.getElementById('home-create-session-form').reset();
   fillGroupSelect(document.getElementById('home-session-group'), window._homeGroups || []);
   syncHomeNewGroupField();
+  SessionAccessForm.load({});
   openModal(sessionModal);
   document.getElementById('home-session-name').focus();
 });
@@ -356,6 +357,12 @@ document.getElementById('home-create-session-form').addEventListener('submit', f
   var payload = {
     name: document.getElementById('home-session-name').value
   };
+  var access = SessionAccessForm.collect();
+  if (access.error) {
+    message('home-session-modal-message', access.error);
+    return;
+  }
+  Object.assign(payload, access.payload);
   var groupId = document.getElementById('home-session-group').value;
   if (groupId === '__new__') {
     var groupName = document.getElementById('home-session-group-name').value.trim();
@@ -404,4 +411,5 @@ document.getElementById('home-groups-table').addEventListener('click', function(
   }
 });
 
+SessionAccessForm.init();
 loadDashboard();

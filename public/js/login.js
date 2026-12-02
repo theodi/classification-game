@@ -1,3 +1,14 @@
+// Where to go after signing in (e.g. back to a session game link). Same-site paths only.
+function returnPath() {
+  try {
+    var next = new URLSearchParams(window.location.search).get('next') || '';
+    if (/^\/(?![\/\\])/.test(next)) {
+      return next;
+    }
+  } catch (err) {}
+  return '';
+}
+
 document.getElementById('email-form').addEventListener('submit', function(event) {
   event.preventDefault();
   var email = document.getElementById('email').value;
@@ -41,6 +52,6 @@ document.getElementById('code-form').addEventListener('submit', function(event) 
       document.getElementById('login-message').textContent = result.body.error || 'That code is not valid';
       return;
     }
-    window.location = '/';
+    window.location = returnPath() || '/';
   });
 });

@@ -94,7 +94,8 @@ function register(app, deps) {
 
   app.get('/login', function(req, res) {
     if (deps.currentAccount(req)) {
-      return res.redirect('/');
+      const next = typeof req.query.next === 'string' ? req.query.next : '';
+      return res.redirect(/^\/(?![\/\\])/.test(next) ? next : '/');
     }
     res.locals.pageTitle = 'Sign in';
     res.locals.googleSignIn = googleConfigured();

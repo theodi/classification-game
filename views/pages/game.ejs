@@ -103,6 +103,7 @@
   let requiredPasscode = 0;
 
   $('document').ready(function() {
+    updateEvalSetLabel();
     loadGameData().then(function() {
       initGameTree(window.GAME_FEATURES || []);
       loadStoredTree();

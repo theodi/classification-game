@@ -46,7 +46,10 @@
     </div>
 
     <section class="page-panel" id="results-section">
-      <h2>Results</h2>
+      <div class="results-heading" style="display:flex;align-items:baseline;justify-content:space-between;gap:0.75rem;">
+        <h2>Results</h2>
+        <span id="results-eval-set" class="results-eval-set" style="font-weight:600;white-space:nowrap;" hidden></span>
+      </div>
       <p id="results-empty" class="message hidden">No group results yet.</p>
       <table class="admin-table" id="results-table">
         <thead>

@@ -97,6 +97,12 @@ function loadSession() {
     document.getElementById('session-heading').textContent = session.name || 'Session';
     document.getElementById('session-name').value = session.name || '';
     sessionEvalSetId = session.evalSetId || 'E01';
+    var evalSetLabel = document.getElementById('results-eval-set');
+    var evalSetMatch = String(sessionEvalSetId).match(/^E0*(\d+)$/);
+    if (evalSetLabel && evalSetMatch) {
+      evalSetLabel.textContent = 'Evaluation set ' + evalSetMatch[1];
+      evalSetLabel.hidden = false;
+    }
     var current = document.querySelector('.breadcrumbs [aria-current="page"]');
     if (current) {
       current.textContent = session.name || 'Session';

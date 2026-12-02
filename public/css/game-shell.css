@@ -1115,6 +1115,18 @@ body.game-page.stage-evaluation .game-deck-chrome.is-eval-collapsed .game-eval-r
   color: var(--color-dark-blue, #072589);
 }
 
+.game-eval-set-label {
+  margin-left: auto;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-dark-blue, #072589);
+  white-space: nowrap;
+}
+
+.game-eval-set-label[hidden] {
+  display: none;
+}
+
 .game-eval-results-toolbar .flow-leaf-btn {
   margin: 0;
   width: auto;

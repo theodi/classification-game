@@ -44,6 +44,23 @@ function saveData() {
 	window.localStorage.setItem(sessionId,JSON.stringify(storage));
 }
 
+// Show which fixed evaluation set (E01-E20) this session scores against.
+function updateEvalSetLabel() {
+	var el = document.getElementById('eval-set-label');
+	if (!el) {
+		return;
+	}
+	var id = (typeof evalSetId !== 'undefined' && evalSetId) ? String(evalSetId) : '';
+	var match = id.match(/^E0*(\d+)$/);
+	if (!match) {
+		el.textContent = '';
+		el.hidden = true;
+		return;
+	}
+	el.textContent = 'Evaluation set ' + match[1];
+	el.hidden = false;
+}
+
 var resultSyncedIds = {};
 
 function sendResult(result, options) {
@@ -311,6 +328,7 @@ function loadLeaderboardData() {
 			confidences = data.confidences;
 			if (data.evalSetId) {
 				evalSetId = data.evalSetId;
+				updateEvalSetLabel();
 			}
 			window.localStorage.setItem(sessionId,JSON.stringify(data));
 			processLoad(storage);

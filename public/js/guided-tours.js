@@ -365,50 +365,67 @@ function showDeckBrowseHover() {
 	}
 }
 
-function positionGuideBelowCloseButton() {
+function positionGuideFloat() {
+	// Keep the tutorial where the eye already is: bottom-left, exactly over the sidebar
+	// slot it sits in normally (just above the Hide/Show tutorials button).
 	var floatEl = document.getElementById('game-guide-float');
-	var closeBtn = document.querySelector('#cluster-browse-modal [data-cluster-browse-close]');
-	if (!floatEl || !closeBtn) {
-		return;
-	}
-	var closeRect = closeBtn.getBoundingClientRect();
-	// Leave room under Close for the Download dropdown (CSV + PDF).
-	var gapBelowClose = 118;
-	var top = closeRect.bottom + gapBelowClose;
-	var right = Math.max(12, window.innerWidth - closeRect.right);
-	var maxTop = Math.max(12, window.innerHeight - floatEl.offsetHeight - 12);
-	floatEl.style.top = Math.min(top, maxTop) + 'px';
-	floatEl.style.right = right + 'px';
-	floatEl.style.left = 'auto';
-}
-
-function setGuideFloatOverModal(overModal) {
-	var floatEl = document.getElementById('game-guide-float');
-	var modal = document.getElementById('cluster-browse-modal');
-	var workspace = document.getElementById('game-workspace');
+	var anchor = document.querySelector('[data-guide-overlay-toggle]');
 	if (!floatEl) {
 		return;
 	}
+	var left = 12;
+	var width = 340;
+	var bottom = 12;
+	if (anchor) {
+		var rect = anchor.getBoundingClientRect();
+		if (rect.width > 0) {
+			left = rect.left;
+			width = rect.width;
+			bottom = Math.max(12, window.innerHeight - rect.top + 8);
+		}
+	}
+	floatEl.style.left = left + 'px';
+	floatEl.style.width = width + 'px';
+	floatEl.style.bottom = bottom + 'px';
+	floatEl.style.top = 'auto';
+	floatEl.style.right = 'auto';
+}
+
+function setGuideFloatOverModal(overModal) {
+	// Tutorials live in the sidebar. Only while the browse dialog is open (the top layer
+	// covers the sidebar) is the running tutorial message moved into a floating box.
+	var floatEl = document.getElementById('game-guide-float');
+	var floatPanel = floatEl && floatEl.querySelector('.game-guide-float-panel');
+	var flow = document.getElementById('game-guide-flow');
+	var home = document.getElementById('game-guide-panel');
+	var modal = document.getElementById('cluster-browse-modal');
+	var workspace = document.getElementById('game-workspace');
+	if (!floatEl || !floatPanel) {
+		return;
+	}
 	if (overModal && modal) {
-		if (!floatEl._guideHome) {
-			floatEl._guideHome = floatEl.parentNode;
+		if (flow && flow.parentNode !== floatPanel) {
+			floatPanel.appendChild(flow);
 		}
 		if (floatEl.parentNode !== modal) {
 			modal.appendChild(floatEl);
 		}
 		floatEl.classList.add('is-over-modal');
-		positionGuideBelowCloseButton();
+		positionGuideFloat();
 		return;
 	}
-	var home = floatEl._guideHome || workspace;
-	if (home && floatEl.parentNode !== home) {
-		home.appendChild(floatEl);
+	if (flow && home && flow.parentNode !== home) {
+		home.appendChild(flow);
+	}
+	if (workspace && floatEl.parentNode !== workspace) {
+		workspace.appendChild(floatEl);
 	}
 	floatEl.classList.remove('is-over-modal');
 	floatEl.style.top = '';
 	floatEl.style.right = '';
 	floatEl.style.left = '';
-	floatEl._guideHome = null;
+	floatEl.style.bottom = '';
+	floatEl.style.width = '';
 }
 
 function prepareExploreWorkspace() {
@@ -484,22 +501,18 @@ function setGuideChromeVisible(visible) {
 
 function updateGuideNavVisibility() {
 	var guideNav = document.getElementById('game-guide-nav');
-	var floatEl = document.getElementById('game-guide-float');
+	var panel = document.getElementById('game-guide-panel');
 	var inTraining = typeof currentPlayMode === 'undefined' || currentPlayMode === 'training' ||
 		(guideActive && currentPlayMode === 'test');
 	var wantOverlay = guideActive || guideOverlayPreferred;
-	if (floatEl) {
-		floatEl.classList.toggle('is-visible', !!inTraining && wantOverlay);
+	if (panel) {
+		// Nothing to show while a test is on screen unless a tutorial is running.
+		panel.classList.toggle('hidden', !wantOverlay || (!inTraining && !guideActive));
 	}
 	if (guideNav) {
 		guideNav.classList.toggle('hidden', !inTraining || guideActive || !guideOverlayPreferred);
 	}
 	updateGuideOverlayToggle();
-	if (typeof syncSessionLeaderboardStack === 'function') {
-		window.requestAnimationFrame(function() {
-			syncSessionLeaderboardStack();
-		});
-	}
 }
 
 function snapshotPlayState() {
@@ -891,7 +904,7 @@ function getExploreDataSteps() {
 			fill: function() {
 				setGuideFloatOverModal(true);
 				openBrowseDownloadMenu();
-				positionGuideBelowCloseButton();
+				positionGuideFloat();
 			},
 			ms: 5500
 		},
@@ -955,7 +968,7 @@ function getTestEvaluateSteps() {
 					} else if (typeof done === 'function') {
 						done();
 					}
-				}, 550);
+				}, typeof CARD_DEAL_SETTLE_MS === 'number' ? CARD_DEAL_SETTLE_MS : 1400);
 			},
 			ms: 4500
 		},

@@ -20,14 +20,24 @@ body.game-page .hidden {
   width: 100%;
 }
 
+/* Full-width header: logo hard left (over the sidebar), nav hard right */
+.game-header .container {
+  max-width: none;
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  box-sizing: border-box;
+}
+
 .game-header .header-top {
   align-items: center;
   gap: 1rem;
+  flex-wrap: nowrap;
 }
 
 .game-header .main-nav {
   display: flex;
   align-items: center;
+  margin-left: auto;
 }
 
 .game-header .main-nav ul {
@@ -80,6 +90,27 @@ body.game-page .hidden {
   text-decoration: none;
 }
 
+/* Plain underlined text link, as per the ODI header theme */
+.game-header .main-nav a.game-nav-link {
+  color: #fff;
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  white-space: nowrap;
+}
+
+.game-header .main-nav a.game-nav-link:hover,
+.game-header .main-nav a.game-nav-link:focus {
+  text-decoration-thickness: 2px;
+  outline: none;
+}
+
+.game-header .main-nav a.game-nav-link:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
 .game-header-pin {
   display: none;
   margin: 0;
@@ -100,7 +131,9 @@ body.game-page .hidden {
   width: 100%;
   max-width: none;
   padding: 1.25rem 1.5rem 2rem;
-  overflow-x: auto;
+  /* clip (not auto) so the sidebar can stay sticky while the page scrolls */
+  overflow-x: hidden;
+  overflow-x: clip;
   box-sizing: border-box;
 }
 
@@ -111,19 +144,39 @@ body.game-page .hidden {
   min-width: 0;
 }
 
-.game-main #footer {
-  margin-top: auto;
-  padding-top: 1rem;
-  border-top: 1px solid var(--color-light-grey);
-  font-size: 0.85rem;
-  color: #667;
+/*
+ * Game sidebar: a full-height rail pinned to the left edge, between the header and
+ * the bottom of the window. Sections stack top to bottom:
+ *   1. Run model (training/test) - replaced by the leaderboard during evaluation
+ *   2. Leaderboard (evaluation, and tutors)
+ *   3. Tutorials toggle, always pinned to the bottom so it never moves
+ * The tree sits to the right. Tutorials and the evaluation box float over the tree.
+ */
+body.game-page {
+  --game-header-h: 76px; /* refined from the real header height in nav.js */
+  --game-sidebar-w: 380px;
+  --game-sidebar-gap: 1rem;
+  --game-sidebar-bg: #dde6f7;
+  --game-sidebar-edge: #aab8dc;
 }
 
-.game-main #footer p {
-  margin: 0;
+/* Self-paced has no leaderboard: free the whole width for the tree during evaluation. */
+body.game-page.stage-evaluation.eval-done:has(.game-sidebar:not(.has-session-lb)) {
+  --game-sidebar-w: 0px;
+  --game-sidebar-gap: 1.5rem;
 }
 
-/* Train / test / eval workspace: tree scrolls; deck floats over it */
+.game-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+}
+
+/* Reserve room for the fixed sidebar while the play workspace is showing. */
+.game-main:has(> .game-workspace:not(.hidden)) {
+  padding-left: calc(var(--game-sidebar-w) + var(--game-sidebar-gap));
+}
+
 .game-workspace {
   position: relative;
   width: 100%;
@@ -131,8 +184,74 @@ body.game-page .hidden {
   margin-top: 0.25rem;
 }
 
+.game-sidebar {
+  position: fixed;
+  top: var(--game-header-h);
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  width: var(--game-sidebar-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--game-sidebar-bg);
+  border-right: 1px solid var(--game-sidebar-edge);
+  box-sizing: border-box;
+}
+
+body.game-page.stage-evaluation.eval-done:has(.game-sidebar:not(.has-session-lb)) .game-sidebar {
+  background: none;
+  border-right: 0;
+}
+
+.game-sidebar-section {
+  min-height: 0;
+  padding: 0.75rem;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--game-sidebar-edge);
+}
+
+/* 1. Run model: takes the free space and scrolls on its own when tall */
+.game-sidebar-run {
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Evaluation: the deck chrome floats over the tree, so this section is empty */
+body.game-page.stage-evaluation .game-sidebar-run {
+  flex: 0 0 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+}
+
+/* 3. Tutorials toggle: fixed slot at the bottom of the rail */
+.game-sidebar-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+  margin-top: auto;
+  border-bottom: 0;
+  border-top: 1px solid var(--game-sidebar-edge);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.game-sidebar-guide-toggle.flow-leaf-btn {
+  width: 100%;
+  height: auto;
+  margin: 0;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+body.game-page.stage-evaluation .game-sidebar-tools {
+  display: none;
+}
+
 .game-workspace-scroll {
   width: 100%;
+  min-width: 0;
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
@@ -255,6 +374,11 @@ body.game-page .hidden {
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s ease;
+}
+
+/* Add branch and Browse cluster are training-only: no hover actions in test or evaluation */
+body.game-page:not(.stage-training) .game-leaf-hover {
+  display: none !important;
 }
 
 .game-leaf-slot:hover .game-leaf-hover,
@@ -606,57 +730,32 @@ dialog.admin-modal.cluster-browse-modal {
 .game-leaf-dropzone--cols1 .game-leaf-dropzone card:nth-child(19) { top: calc(var(--card-stack-peek) * 18); z-index: 19; }
 .game-leaf-dropzone--cols1 .game-leaf-dropzone card:nth-child(20) { top: calc(var(--card-stack-peek) * 19); z-index: 20; }
 
+/* Tutorials live in the sidebar (see .game-sidebar-tools). This box only appears over the browse dialog. */
 .game-guide-float {
   display: none;
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  left: auto;
-  z-index: 41;
-  width: 340px;
-  min-width: 280px;
+}
+
+/* Over the dialog's top layer, bottom-left where the sidebar tutorial sits (position set in JS) */
+.game-guide-float.is-over-modal {
+  display: block;
+  position: fixed;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  z-index: 20;
+  width: min(356px, calc(100vw - 1.5rem));
   box-shadow: 0 8px 24px rgba(7, 37, 137, 0.16);
   background: #fff;
   box-sizing: border-box;
-  touch-action: none;
-}
-
-.game-guide-float.is-visible {
-  display: block;
-}
-
-.game-guide-float.is-dragging {
-  box-shadow: 0 12px 32px rgba(7, 37, 137, 0.22);
-  opacity: 0.97;
-  user-select: none;
-}
-
-/* Native dialog top-layer: sit below Close / Download dropdown (top/right set in JS) */
-.game-guide-float.is-over-modal {
-  position: fixed;
-  left: auto;
-  z-index: 20;
-  width: min(340px, calc(100vw - 1.5rem));
-}
-
-body.game-page.stage-evaluation .game-guide-float {
-  display: none !important;
 }
 
 .game-guide-panel {
-  padding: 0.65rem 0.75rem 0.85rem;
+  padding: 0.65rem 0.75rem 0.75rem;
   border: 1px solid #aeb9d4;
-  border-top: 0;
   background: #fff;
+  box-sizing: border-box;
 }
 
-.game-guide-panel-title {
-  margin: 0 0 0.55rem;
-  font-size: 1rem;
-  color: var(--color-dark-blue, #072589);
-}
-
-.game-guide-float.is-running .game-guide-panel-title {
+.game-guide-panel.hidden {
   display: none;
 }
 
@@ -698,7 +797,7 @@ body.game-page.stage-evaluation .game-guide-float {
   min-height: 4.5rem;
   margin: 0 0 0.75rem;
   color: #122;
-  font-size: 1.15rem;
+  font-size: 1.05rem;
   font-weight: 600;
   line-height: 1.45;
   text-align: center;
@@ -1225,8 +1324,57 @@ body.game-page.stage-evaluation .game-deck-chrome.is-eval-collapsed .game-eval-r
   background: #eef1f7 !important;
 }
 
-body.game-page.stage-evaluation .game-deck-stack-area {
-  display: none !important;
+/*
+ * Evaluation: each run is dealt into a card box (same as test), then flies into the tree.
+ * On wide screens the box sits in the sidebar (fixed, under the group block for tutors);
+ * the wide evaluation box floats over the tree with the scores.
+ */
+body.game-page.stage-evaluation .game-deck-stack-area:not(:has(#evaluation-set card)),
+body.game-page.stage-evaluation .game-deck-chrome.is-eval-collapsed .game-deck-stack-area {
+  display: none;
+}
+
+/* A finished evaluation shows the leaderboard; the card box only returns when a run is replayed */
+body.game-page.stage-evaluation.eval-done .game-deck-stack-area {
+  display: none;
+}
+
+body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card) {
+  box-sizing: border-box;
+  height: 460px;
+  min-height: 460px;
+  margin: 0.5rem;
+  width: auto;
+  border: 1px solid #d49a9a;
+  background: #fff;
+}
+
+@media (min-width: 961px) {
+  body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card) {
+    position: fixed;
+    z-index: 41;
+    top: var(--game-eval-cards-top, calc(var(--game-header-h) + 0.75rem));
+    left: 0.75rem;
+    width: calc(var(--game-sidebar-w) - 1.5rem);
+    max-height: calc(100vh - var(--game-header-h) - 1.5rem);
+    margin: 0;
+    box-shadow: 0 1px 3px rgba(7, 37, 137, 0.12);
+  }
+}
+
+@media (max-width: 960px) {
+  body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card) {
+    height: 8.5rem;
+    min-height: 8.5rem;
+  }
+
+  body.game-page.stage-evaluation #evaluation-set card {
+    left: calc(50% - 172px);
+  }
+
+  body.game-page.stage-evaluation #evaluation-set card:nth-child(even) {
+    left: calc(50% + 12px);
+  }
 }
 
 body.game-page.stage-evaluation .game-eval-results {
@@ -1235,51 +1383,140 @@ body.game-page.stage-evaluation .game-eval-results {
   border-top: 0;
 }
 
+/* Session leaderboard lives in the sidebar (class name kept for JS hooks). */
 .game-session-lb-float {
   display: none;
-  position: absolute;
-  top: 0.25rem;
-  right: 0.25rem;
-  left: auto;
-  z-index: 40;
-  width: 340px;
-  min-width: 300px;
-  box-shadow: 0 8px 24px rgba(7, 37, 137, 0.16);
+  flex-direction: column;
+  flex: 0 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+/*
+ * The leaderboard takes over the rail during evaluation. Tutors can also switch the rail
+ * between the Run model view and the leaderboard with the tabs at the top.
+ */
+body.game-page.stage-evaluation.eval-done .game-sidebar.has-session-lb .game-session-lb-float,
+body.game-page.is-tutor.sidebar-view-leaderboard:not(.stage-evaluation) .game-sidebar.has-session-lb .game-session-lb-float {
+  display: flex;
+  flex: 1 1 auto;
+  max-height: none;
+}
+
+body.game-page.is-tutor.sidebar-view-leaderboard:not(.stage-evaluation) .game-sidebar-run {
+  display: none;
+}
+
+/* Tutors do not need the score guide */
+body.game-page.is-tutor .game-score-guide {
+  display: none;
+}
+
+/* Tutors: current group + New group, moved down from the top nav */
+.game-sidebar-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin: 0.75rem 0.75rem 0;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #aeb9d4;
   background: #fff;
   box-sizing: border-box;
-  touch-action: none;
 }
 
-body.game-page.stage-evaluation .game-session-lb-float,
-body.game-page.is-tutor .game-session-lb-float {
-  display: block;
-  top: 0.25rem;
-  right: 0.25rem;
-  bottom: auto;
-  left: auto;
+.game-sidebar-group-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-/* When tutorials are open, JS stacks the session LB underneath (same right edge). */
+.game-sidebar-group-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #556;
+}
 
-.game-session-lb-float.is-dragging {
-  box-shadow: 0 12px 32px rgba(7, 37, 137, 0.22);
-  opacity: 0.97;
-  user-select: none;
+.game-sidebar-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  color: var(--color-dark-blue, #072589);
+}
+
+.game-sidebar-group-name.is-empty {
+  font-weight: 400;
+  color: #778;
+}
+
+.game-sidebar-group-new.flow-leaf-btn {
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Run model / Leaderboard switch (tutors only), hidden while the evaluation box is up */
+.game-sidebar-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 0;
+  padding: 0.75rem 0.75rem 0;
+}
+
+body.game-page.stage-evaluation .game-sidebar-tabs {
+  display: none;
+}
+
+.game-sidebar-tab {
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  width: auto;
+  height: auto;
+  border: 1px solid var(--color-dark-blue, #072589);
+  border-radius: 0;
+  background: #fff;
+  color: var(--color-dark-blue, #072589);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.game-sidebar-tab + .game-sidebar-tab {
+  border-left: 0;
+}
+
+.game-sidebar-tab.selected {
+  background: var(--color-dark-blue, #072589);
+  color: #fff;
 }
 
 .game-session-lb-panel {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0;
   border: 1px solid #aeb9d4;
-  border-top: 0;
   background: #fff;
-  max-height: min(70vh, 34rem);
   overflow: hidden;
   box-sizing: border-box;
 }
 
 .game-session-lb-body {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
   padding: 0.65rem 0.85rem 0.55rem;
@@ -1351,15 +1588,25 @@ body.game-page.is-tutor .game-session-lb-float {
   max-height: min(40vh, 16rem);
 }
 
+/* In the sidebar the table takes the free space, always leaving room for the top 5 rows */
+.game-sidebar .game-session-lb-scroll {
+  flex: 1 1 auto;
+  min-height: 12rem;
+  max-height: none;
+}
+
 .game-session-lb-panel .game-session-lb-table {
   width: 100%;
   table-layout: fixed;
 }
 
+/* Pinned to the bottom of the leaderboard box; the table above scrolls instead */
 .game-score-guide {
-  margin-top: 0.85rem;
-  padding-top: 0.55rem;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.55rem 0.85rem 0.65rem;
   border-top: 1px solid #d5dbe8;
+  background: #fff;
 }
 
 .game-score-guide-title {
@@ -1367,28 +1614,6 @@ body.game-page.is-tutor .game-session-lb-float {
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--color-dark-blue, #072589);
-}
-
-/* Full-bleed bar on the bottom edge of the leaderboard box */
-.game-session-lb-panel > .game-deck-roll.game-score-guide-roll {
-  display: flex;
-  position: relative;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  flex: 0 0 auto;
-  width: 100%;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid #aeb9d4;
-}
-
-.game-session-lb-float.is-score-guide-collapsed .game-score-guide {
-  display: none;
-}
-
-.game-session-lb-float.is-score-guide-collapsed .game-score-guide-roll .game-deck-roll-icon {
-  transform: rotate(-45deg);
 }
 
 .game-score-guide-list {
@@ -1434,9 +1659,25 @@ body.game-page.is-tutor .game-session-lb-float {
   font-weight: 600;
 }
 
+/*
+ * Evaluation: the deck chrome becomes the wide evaluation box, floating over the
+ * tree area (centred between the sidebar and the right edge, still draggable).
+ * position:fixed so it is positioned against the window, not the fixed sidebar it
+ * lives in, and stays in view while the page scrolls.
+ */
 body.game-page.stage-evaluation .game-deck-chrome {
-  width: min(860px, calc(100% - 1.5rem));
+  position: fixed;
+  top: calc(var(--game-header-h) + 0.75rem);
+  left: calc(var(--game-sidebar-w) + var(--game-sidebar-gap));
+  right: 1rem;
+  margin-inline: auto;
+  z-index: 40;
+  width: min(860px, calc(100vw - var(--game-sidebar-w) - var(--game-sidebar-gap) - 1rem));
+  max-height: calc(100vh - var(--game-header-h) - 1.5rem);
+  overflow-y: auto;
   min-width: 560px;
+  box-shadow: 0 8px 24px rgba(7, 37, 137, 0.16);
+  touch-action: none;
   transition: width 0.3s ease, min-width 0.3s ease;
 }
 
@@ -1467,18 +1708,23 @@ body.game-page.stage-evaluation .game-deck-chrome {
   height: 100%;
 }
 
-/* Floating deck chrome over the tree (draggable) */
+/* Deck chrome: fixed in the sidebar (training / test); floats over the tree in evaluation. */
 .game-deck-chrome {
-  position: absolute;
-  top: 0.25rem;
-  left: 0.25rem;
-  z-index: 40;
-  width: 356px;
-  min-width: 356px;
-  box-shadow: 0 8px 24px rgba(7, 37, 137, 0.16);
+  position: static;
+  width: 100%;
+  min-width: 0;
   background: #fff;
   box-sizing: border-box;
-  touch-action: none;
+}
+
+/* Only the floating evaluation box (and tutorials) can be dragged */
+body.game-page:not(.stage-evaluation) .game-deck-chrome > .game-deck-drag-handle {
+  display: none;
+}
+
+/* Collapsed evaluation chip sits at the left of the tree area so it does not cover the root */
+body.game-page.stage-evaluation .game-deck-chrome.is-eval-collapsed {
+  margin-inline: 0 auto;
 }
 
 .game-deck-chrome.is-dragging {
@@ -1562,37 +1808,6 @@ body.game-page.stage-evaluation .game-deck-chrome {
   border-bottom: 2px solid currentColor;
   transform: rotate(135deg);
   transition: transform 0.2s ease;
-}
-
-/* Up arrow → down when rolled (deck stack only — not eval/score-guide rolls) */
-.game-training-deck.is-deck-rolled [data-deck-roll] .game-deck-roll-icon {
-  transform: rotate(-45deg);
-}
-
-/* Only show roll bar when the active deck has cards */
-body.game-page.stage-training .game-deck-stack-area:has(#training-set card) .game-deck-roll,
-body.game-page.stage-test .game-deck-stack-area:has(#test-set card) .game-deck-roll,
-body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card) .game-deck-roll {
-  display: flex;
-}
-
-/* Rolled: peek of cards + browse, compact height */
-.game-training-deck.is-deck-rolled .game-deck-stack-area:has(.game-deck-panel:not(.hidden) card) {
-  height: 7.75rem;
-  min-height: 7.75rem;
-}
-
-.game-training-deck.is-deck-rolled .game-deck-stack-area:has(.game-deck-panel:not(.hidden) card) .game-deck-hover {
-  opacity: 1;
-  padding-bottom: 1.4rem;
-}
-
-.game-training-deck.is-deck-rolled .game-deck-stack-area:has(.game-deck-panel:not(.hidden) card) .game-deck-browse {
-  pointer-events: auto;
-}
-
-.game-training-deck.is-deck-rolled .game-deck-stack-area:has(.game-deck-panel:not(.hidden) card) .game-deck-bring-back {
-  display: none;
 }
 
 /* Empty deck: collapse stack to a compact bordered bring-back strip */
@@ -1738,47 +1953,6 @@ body.game-page.stage-evaluation .game-deck-stack-area:not(:has(#evaluation-set c
   outline-offset: 1px;
 }
 
-.game-run-summary-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.4rem;
-}
-
-.game-run-summary-actions-row {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 0.4rem;
-}
-
-.game-run-summary-actions-row .flow-leaf-btn {
-  width: auto;
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: none;
-  margin: 0;
-}
-
-.game-run-summary-actions .game-run-submit-eval {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  height: auto;
-  padding: 0.55rem 0.75rem;
-  white-space: normal;
-  line-height: 1.25;
-}
-
-.game-run-summary-actions .flow-leaf-btn.hidden {
-  display: none !important;
-}
-
-.game-run-summary-actions .flow-leaf-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 /* Test: hide run model + bring-cards-back. Evaluate keeps Evaluate model. */
 body.game-page.stage-test .game-deck-actions,
 body.game-page.stage-test .game-deck-bring-back,
@@ -1788,8 +1962,14 @@ body.game-page.stage-evaluation .game-deck-hover {
   display: none !important;
 }
 
-body.game-page.stage-test .game-training-deck.has-run-summary .game-deck-stack-area {
+/* Test: the card box shows while the test cards are dealt, and goes away once they are in the tree */
+body.game-page.stage-test .game-training-deck.has-run-summary .game-deck-stack-area:not(:has(#test-set card)) {
   display: none;
+}
+
+body.game-page.stage-test .game-deck-stack-area:has(#test-set card) {
+  height: 460px;
+  min-height: 460px;
 }
 
 body.game-page.stage-test .game-training-deck {
@@ -1860,11 +2040,11 @@ body.game-page.stage-test .game-leaf-browse {
 
 .game-deck-stack.cardSet {
   position: absolute;
-  inset: 0;
+  inset: 0.85rem 0 0 0;
   z-index: 1;
   isolation: isolate; /* keep card z-index (drag-drop: 1000) inside this box */
   width: 100%;
-  height: 100%;
+  height: calc(100% - 0.85rem);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -2022,10 +2202,138 @@ body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card):
   pointer-events: auto;
 }
 
+/*
+ * Sidebar run section (training / test): controls on top (full-width buttons on the
+ * sidebar colour), then the card box as its own white panel, then the run results.
+ * The evaluation stage keeps the original boxed deck.
+ */
+.game-run-controls {
+  display: none;
+}
+
+body.game-page:not(.stage-evaluation) .game-deck-chrome {
+  background: none;
+}
+
+body.game-page:not(.stage-evaluation) .game-training-deck,
+body.game-page.stage-test .game-training-deck {
+  gap: 0.4rem;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+
+body.game-page:not(.stage-evaluation) .game-deck-actions,
+body.game-page.stage-test .game-deck-actions {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+body.game-page:not(.stage-evaluation) .game-play-actions {
+  width: 100%;
+}
+
+body.game-page:not(.stage-evaluation) .game-deck-actions .flow-leaf-btn,
+body.game-page:not(.stage-evaluation) .game-play-actions .flow-leaf-btn,
+body.game-page:not(.stage-evaluation) .game-run-controls .flow-leaf-btn {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+body.game-page:not(.stage-evaluation) .game-training-deck.has-run-summary .game-run-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+body.game-page.stage-training .game-run-controls [data-back-to-training] {
+  display: none;
+}
+
+.game-run-controls .flow-leaf-btn.hidden {
+  display: none !important;
+}
+
+.game-run-controls .flow-leaf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Card box: its own white panel, margined from the controls and the results */
+body.game-page:not(.stage-evaluation) .game-deck-stack-area {
+  box-sizing: border-box;
+  margin: 0.35rem 0;
+  border: 1px solid #aeb9d4;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(7, 37, 137, 0.12);
+}
+
+body.game-page.stage-test .game-deck-stack-area {
+  border-color: #b48ad4;
+}
+
+body.game-page:not(.stage-evaluation) .game-deck-hover {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* Results sit straight on the sidebar colour */
+body.game-page:not(.stage-evaluation) .game-run-summary {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+body.game-page:not(.stage-evaluation) .game-run-stats td {
+  background: #fff;
+}
+
 @media (max-width: 960px) {
+  /* Narrow screens: the rail becomes a normal block above the tree and the evaluation box flows in place. */
+  .game-main:has(> .game-workspace:not(.hidden)) {
+    padding-left: 1.5rem;
+  }
+
+  .game-sidebar,
+  body.game-page.stage-evaluation:has(.game-sidebar:not(.has-session-lb)) .game-sidebar {
+    position: static;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--game-sidebar-edge);
+    background: var(--game-sidebar-bg);
+  }
+
+  body.game-page.stage-evaluation:has(.game-sidebar:not(.has-session-lb)) .game-sidebar {
+    border: 0;
+    background: none;
+    margin-bottom: 0;
+  }
+
+  .game-sidebar-run,
+  body.game-page.stage-evaluation .game-sidebar-run {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .game-session-lb-float,
+  body.game-page.is-tutor .game-sidebar.has-session-lb .game-session-lb-float {
+    max-height: none;
+  }
+
   body.game-page.stage-evaluation .game-deck-chrome {
-    width: min(100% - 1rem, 860px);
+    position: static;
+    left: auto;
+    right: auto;
+    width: 100%;
     min-width: 0;
+    max-height: none;
+    margin-inline: 0;
   }
 
   body.game-page.stage-evaluation .game-deck-chrome.is-eval-collapsed {
@@ -2033,8 +2341,8 @@ body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card):
     min-width: 11.5rem;
   }
 
-  .game-session-lb-float {
-    width: min(340px, calc(100% - 1rem));
+  body.game-page.stage-evaluation .game-deck-chrome > .game-deck-drag-handle {
+    display: none;
   }
 }
 
@@ -2042,4 +2350,13 @@ body.game-page.stage-evaluation .game-deck-stack-area:has(#evaluation-set card):
   .game-header .main-nav ul {
     flex-wrap: wrap;
   }
+}
+
+/* About dialog */
+.game-about-body p {
+  margin: 0 0 0.85rem;
+}
+
+.game-about-body p:last-child {
+  margin-bottom: 0;
 }

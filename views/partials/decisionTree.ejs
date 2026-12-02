@@ -1,4 +1,36 @@
 <div id="game-workspace" class="game-workspace">
+  <%
+    var isSessionGame = typeof session !== 'undefined' && session && session !== 'selfpaced' &&
+      typeof leaderboardId !== 'undefined' && leaderboardId;
+  %>
+  <%
+    var showTutorLbChrome = (typeof isTutor !== 'undefined' && isTutor) ||
+      (typeof user !== 'undefined' && user && (user.type === 'teacher' || user.type === 'admin'));
+    var manageSessionHref = (typeof gameApi !== 'undefined' && gameApi && gameApi.manageSession)
+      ? gameApi.manageSession
+      : '/tenants';
+    if ((!manageSessionHref || manageSessionHref === '/tenants') &&
+        typeof leaderboardId !== 'undefined' && leaderboardId && typeof session !== 'undefined' && session && session !== 'selfpaced') {
+      manageSessionHref = '/tenants/' + leaderboardId + '/sessions/' + session;
+    }
+    var sessionNameLabel = (typeof sessionName !== 'undefined' && sessionName) ? String(sessionName) : '';
+  %>
+  <%# Fixed sidebar: Run model (training/test) or leaderboard (evaluation). The deck chrome floats over the tree in evaluation. %>
+  <div class="game-sidebar<%= isSessionGame ? ' has-session-lb' : '' %>" id="game-sidebar">
+  <% if (isSessionGame && showTutorLbChrome) { %>
+  <div class="game-sidebar-group" id="game-sidebar-group">
+    <div class="game-sidebar-group-info">
+      <span class="game-sidebar-group-label">Group</span>
+      <strong class="game-sidebar-group-name is-empty" id="game-sidebar-group-name" aria-live="polite">No group yet</strong>
+    </div>
+    <button type="button" class="flow-leaf-btn game-sidebar-group-new" data-new-group-submission title="Clear the current tree and submit a new tree for a group">New group</button>
+  </div>
+  <div class="game-sidebar-tabs" role="tablist" aria-label="Sidebar view">
+    <button type="button" class="game-sidebar-tab selected" role="tab" aria-selected="true" data-sidebar-view="run">Play</button>
+    <button type="button" class="game-sidebar-tab" role="tab" aria-selected="false" data-sidebar-view="leaderboard">Leaderboard</button>
+  </div>
+  <% } %>
+  <div class="game-sidebar-section game-sidebar-run">
   <div class="game-deck-chrome" aria-label="Card set" data-float-panel data-deck-float>
     <div class="game-deck-drag-handle" title="Drag to move" aria-label="Move card box"></div>
     <aside class="game-training-deck">
@@ -33,6 +65,12 @@
           </div>
         </div>
       </div>
+      <%# Run-result controls sit at the top with Run model; Back to training takes the Run model slot in test. %>
+      <div class="game-run-controls" id="game-run-controls">
+        <button type="button" class="flow-leaf-btn" data-back-to-training disabled title="Already in training">Back to training</button>
+        <button type="button" class="flow-leaf-btn" data-run-test>Run a test?</button>
+        <button type="button" class="flow-leaf-btn game-run-submit-eval" data-enter-evaluation>Submit your tree and evaluate</button>
+      </div>
       <div class="game-deck-stack-area">
         <div id="training-set" class="cardSet game-deck-stack game-deck-panel" data-browse-all data-deck="training"></div>
         <div id="test-set" class="cardSet game-deck-stack game-deck-panel hidden" data-deck="test"></div>
@@ -41,10 +79,6 @@
           <button type="button" class="flow-leaf-btn game-deck-browse" data-browse-all-cards>Browse cards</button>
           <button type="button" class="flow-leaf-btn game-deck-bring-back" data-bring-cards-back title="Move the cards from the tree back into this box.">Bring cards back</button>
         </div>
-        <button type="button" class="game-deck-roll" data-deck-roll aria-expanded="true" title="Roll up cards to save space">
-          <span class="game-deck-roll-icon" aria-hidden="true"></span>
-          <span class="visually-hidden" data-deck-roll-label>Roll up cards</span>
-        </button>
       </div>
       <div id="game-run-summary" class="game-run-summary hidden">
         <div id="game-run-summary-scores" class="game-run-summary-scores"></div>
@@ -53,13 +87,6 @@
           <button type="button" class="game-run-tab" data-summary-view="test" role="tab">Test detail</button>
         </div>
         <div id="game-run-summary-body" class="game-run-summary-body"></div>
-        <div class="game-run-summary-actions">
-          <div class="game-run-summary-actions-row">
-            <button type="button" class="flow-leaf-btn" data-back-to-training disabled title="Already in training">Back to training</button>
-            <button type="button" class="flow-leaf-btn" data-run-test>Run a test?</button>
-          </div>
-          <button type="button" class="flow-leaf-btn game-run-submit-eval" data-enter-evaluation>Submit your tree and evaluate</button>
-        </div>
       </div>
       <div id="game-eval-results" class="game-eval-results results is-pending">
         <div class="game-eval-results-body">
@@ -136,39 +163,9 @@
       </div>
     </aside>
   </div>
-
-  <div class="game-float-panel game-guide-float" id="game-guide-float" aria-label="Tutorials" data-float-panel>
-    <div class="game-deck-drag-handle" title="Drag to move" aria-label="Move tutorials"></div>
-    <aside class="game-guide-panel">
-      <h3 class="game-guide-panel-title">Tutorials</h3>
-      <div id="game-guide-nav" class="game-guide-nav">
-        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="treeBasics">Getting started</button>
-        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="exploreData">Exploring the training data</button>
-        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="testEvaluate">Testing and evaluating your tree</button>
-      </div>
-      <div id="game-guide-flow" class="game-guide-flow hidden" aria-live="polite">
-        <p id="game-guide-message" class="game-guide-message is-faded"></p>
-        <div class="game-guide-flow-actions">
-          <button type="button" class="flow-leaf-btn game-eval-skip-btn" data-guide-skip>Skip tutorial</button>
-        </div>
-      </div>
-    </aside>
   </div>
 
-  <%
-    var showTutorLbChrome = (typeof isTutor !== 'undefined' && isTutor) ||
-      (typeof user !== 'undefined' && user && (user.type === 'teacher' || user.type === 'admin'));
-    var manageSessionHref = (typeof gameApi !== 'undefined' && gameApi && gameApi.manageSession)
-      ? gameApi.manageSession
-      : '/tenants';
-    if ((!manageSessionHref || manageSessionHref === '/tenants') &&
-        typeof leaderboardId !== 'undefined' && leaderboardId && typeof session !== 'undefined' && session && session !== 'selfpaced') {
-      manageSessionHref = '/tenants/' + leaderboardId + '/sessions/' + session;
-    }
-    var sessionNameLabel = (typeof sessionName !== 'undefined' && sessionName) ? String(sessionName) : '';
-  %>
-  <div class="game-float-panel game-session-lb-float is-score-guide-collapsed<%= showTutorLbChrome ? ' is-tutor-lb' : '' %>" aria-label="Session leaderboard" data-float-panel data-float-default="right">
-    <div class="game-deck-drag-handle" title="Drag to move" aria-label="Move session leaderboard"></div>
+  <div class="game-sidebar-section game-session-lb-float<%= showTutorLbChrome ? ' is-tutor-lb' : '' %>" aria-label="Session leaderboard">
     <aside class="game-session-lb-panel">
       <div class="game-session-lb-body">
         <div class="game-session-lb-heading">
@@ -191,22 +188,41 @@
             <tbody id="session-leaderboard-body"></tbody>
           </table>
         </div>
-        <div class="game-score-guide" id="game-score-guide" aria-label="Score guide">
-          <h4 class="game-score-guide-title">Score guide</h4>
-          <ul class="game-score-guide-list">
-            <li data-score-band="incredible"><span class="game-score-guide-range">500+</span><span class="game-score-guide-label">Incredible!</span></li>
-            <li data-score-band="expert"><span class="game-score-guide-range">450 – 500</span><span class="game-score-guide-label">Expert</span></li>
-            <li data-score-band="solid"><span class="game-score-guide-range">400 – 450</span><span class="game-score-guide-label">Solid effort</span></li>
-            <li data-score-band="average"><span class="game-score-guide-range">300 – 400</span><span class="game-score-guide-label">Average</span></li>
-            <li data-score-band="trying"><span class="game-score-guide-range">0 – 300</span><span class="game-score-guide-label">Points for trying (did you overfit?)</span></li>
-          </ul>
+      </div>
+      <div class="game-score-guide" id="game-score-guide" aria-label="Score guide">
+        <h4 class="game-score-guide-title">Score guide</h4>
+        <ul class="game-score-guide-list">
+          <li data-score-band="incredible"><span class="game-score-guide-range">500+</span><span class="game-score-guide-label">Incredible!</span></li>
+          <li data-score-band="expert"><span class="game-score-guide-range">450 – 500</span><span class="game-score-guide-label">Expert</span></li>
+          <li data-score-band="solid"><span class="game-score-guide-range">400 – 450</span><span class="game-score-guide-label">Solid effort</span></li>
+          <li data-score-band="average"><span class="game-score-guide-range">300 – 400</span><span class="game-score-guide-label">Average</span></li>
+          <li data-score-band="trying"><span class="game-score-guide-range">0 – 300</span><span class="game-score-guide-label">Points for trying (did you overfit?)</span></li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <div class="game-sidebar-section game-sidebar-tools">
+    <aside class="game-guide-panel" id="game-guide-panel" aria-label="Tutorials">
+      <div id="game-guide-nav" class="game-guide-nav">
+        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="treeBasics">Getting started</button>
+        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="exploreData">Exploring the training data</button>
+        <button type="button" class="flow-leaf-btn game-guide-nav-btn" data-guide-tour="testEvaluate">Testing and evaluating your tree</button>
+      </div>
+      <div id="game-guide-flow" class="game-guide-flow hidden" aria-live="polite">
+        <p id="game-guide-message" class="game-guide-message is-faded"></p>
+        <div class="game-guide-flow-actions">
+          <button type="button" class="flow-leaf-btn game-eval-skip-btn" data-guide-skip>Skip tutorial</button>
         </div>
       </div>
-      <button type="button" class="game-deck-roll game-score-guide-roll" data-score-guide-toggle aria-expanded="false" title="Show score guide">
-        <span class="game-deck-roll-icon" aria-hidden="true"></span>
-        <span class="visually-hidden" data-score-guide-label>Show score guide</span>
-      </button>
     </aside>
+    <button type="button" class="flow-leaf-btn game-sidebar-guide-toggle" data-guide-overlay-toggle aria-pressed="true">Hide tutorials</button>
+  </div>
+  </div>
+
+  <%# Only used while the browse dialog is open: guided-tours.js moves the tutorial message here so it floats over the dialog. %>
+  <div class="game-guide-float" id="game-guide-float" aria-label="Tutorial">
+    <aside class="game-guide-panel game-guide-float-panel"></aside>
   </div>
 
   <div class="game-workspace-scroll">

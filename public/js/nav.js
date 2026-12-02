@@ -727,6 +727,7 @@ function setEvalStatusVisible(visible) {
 
 function setEvalFlowChrome(phase) {
 	evalFlowPhase = phase || 'idle';
+	document.body.classList.toggle('eval-done', evalFlowPhase === 'done');
 	var flow = document.getElementById('game-eval-flow');
 	var actions = document.getElementById('game-play-actions');
 	var error = document.getElementById('eval-team-error');
@@ -881,9 +882,13 @@ function syncPlayChrome(mode) {
 	var actions = document.getElementById('game-play-actions');
 
 	if (mode !== 'evaluation') {
+		if (evalFlowPhase === 'running' && typeof abortEvaluationRun === 'function') {
+			abortEvaluationRun();
+		}
 		stopEvalTutorialTimer();
 		evalTutorialActive = false;
 		evalFlowPhase = 'idle';
+		document.body.classList.remove('eval-done');
 		if (flow) flow.classList.add('hidden');
 		if (actions) actions.classList.remove('is-flow-hidden');
 		setEvalResultsPending(true);
@@ -947,6 +952,12 @@ function setPlayMode(mode, options) {
 	document.body.classList.remove('stage-training', 'stage-test', 'stage-evaluation');
 	document.body.classList.add('stage-' + mode);
 	syncPlayChrome(mode);
+	syncEvalCardsAnchor();
+	var backToTraining = document.querySelector('[data-back-to-training]');
+	if (backToTraining) {
+		backToTraining.disabled = mode === 'training';
+		backToTraining.title = mode === 'training' ? 'Already in training' : 'Return to training and show the cards again';
+	}
 
 	try {
 		if (mode === 'training') {
@@ -1249,45 +1260,35 @@ $(document).ready(function() {
 	initFloatPanels();
 });
 
-function isGuideFloatVisible(guide) {
-	if (!guide || !guide.classList.contains('is-visible')) {
-		return false;
+// Floating panels: the tutorials box and the evaluation box (the deck chrome while
+// evaluating). The Run model section and leaderboard are fixed in the sidebar.
+// The fixed sidebar and evaluation box sit just under the (sticky) header.
+function syncGameHeaderHeight() {
+	var header = document.querySelector('.game-header');
+	if (!header) {
+		return;
 	}
-	try {
-		return window.getComputedStyle(guide).display !== 'none';
-	} catch (err) {
-		return true;
-	}
+	document.body.style.setProperty('--game-header-h', header.offsetHeight + 'px');
+	syncEvalCardsAnchor();
 }
 
-function syncSessionLeaderboardStack() {
-	var lb = document.querySelector('.game-session-lb-float');
-	var guide = document.getElementById('game-guide-float');
-	var workspace = document.getElementById('game-workspace');
-	if (!lb) {
+// In evaluation the card box is fixed in the sidebar; keep it clear of the tutor group block.
+function syncEvalCardsAnchor() {
+	var sidebar = document.getElementById('game-sidebar');
+	if (!sidebar) {
 		return;
 	}
-	if (lb.getAttribute('data-user-positioned') === '1') {
-		return;
+	var top = sidebar.getBoundingClientRect().top + 12;
+	var group = document.getElementById('game-sidebar-group');
+	if (group && group.offsetParent) {
+		top = group.getBoundingClientRect().bottom + 12;
 	}
-	if (isGuideFloatVisible(guide)) {
-		var gap = 8;
-		var nextTop = guide.offsetTop + guide.offsetHeight + gap;
-		if (workspace) {
-			var maxTop = Math.max(0, workspace.clientHeight - Math.min(lb.offsetHeight, workspace.clientHeight));
-			nextTop = Math.min(nextTop, maxTop);
-		}
-		lb.style.top = nextTop + 'px';
-		lb.style.right = '0.25rem';
-		lb.style.left = 'auto';
-	} else {
-		lb.style.top = '';
-		lb.style.right = '';
-		lb.style.left = '';
-	}
+	document.body.style.setProperty('--game-eval-cards-top', Math.round(top) + 'px');
 }
 
 function initFloatPanels() {
+	syncGameHeaderHeight();
+	window.addEventListener('resize', syncGameHeaderHeight);
 	var workspace = document.getElementById('game-workspace');
 	if (!workspace) {
 		return;
@@ -1295,18 +1296,7 @@ function initFloatPanels() {
 	document.querySelectorAll('[data-float-panel]').forEach(function(chrome) {
 		initOneFloatPanel(chrome, workspace);
 	});
-	var guide = document.getElementById('game-guide-float');
-	if (guide && typeof ResizeObserver !== 'undefined' && !guide._lbStackObserver) {
-		guide._lbStackObserver = new ResizeObserver(function() {
-			syncSessionLeaderboardStack();
-		});
-		guide._lbStackObserver.observe(guide);
-	}
-	window.addEventListener('resize', syncSessionLeaderboardStack);
-	syncSessionLeaderboardStack();
 }
-
-window.syncSessionLeaderboardStack = syncSessionLeaderboardStack;
 
 function initOneFloatPanel(chrome, workspace) {
 	var handle = chrome.querySelector('.game-deck-drag-handle');
@@ -1326,15 +1316,29 @@ function initOneFloatPanel(chrome, workspace) {
 		return Math.min(max, Math.max(min, value));
 	}
 
+	// The evaluation box is position:fixed (window coordinates); the tutorials box is absolute in the workspace.
+	function isFixedPanel() {
+		return window.getComputedStyle(chrome).position === 'fixed';
+	}
+
+	function headerHeight() {
+		var header = document.querySelector('.game-header');
+		return header ? header.offsetHeight : 0;
+	}
+
 	function onPointerMove(event) {
 		if (!dragging || event.pointerId !== pointerId) {
 			return;
 		}
-		var bounds = workspace.getBoundingClientRect();
+		var fixed = isFixedPanel();
+		var bounds = fixed
+			? { width: window.innerWidth, height: window.innerHeight }
+			: workspace.getBoundingClientRect();
+		var minTop = fixed ? headerHeight() : 0;
 		var maxLeft = Math.max(0, bounds.width - chrome.offsetWidth);
-		var maxTop = Math.max(0, bounds.height - Math.min(chrome.offsetHeight, bounds.height));
+		var maxTop = Math.max(minTop, bounds.height - Math.min(chrome.offsetHeight, bounds.height));
 		var nextLeft = clamp(originLeft + (event.clientX - startX), 0, maxLeft);
-		var nextTop = clamp(originTop + (event.clientY - startY), 0, maxTop);
+		var nextTop = clamp(originTop + (event.clientY - startY), minTop, maxTop);
 		chrome.style.left = nextLeft + 'px';
 		chrome.style.top = nextTop + 'px';
 		chrome.style.right = 'auto';
@@ -1354,9 +1358,6 @@ function initOneFloatPanel(chrome, workspace) {
 		window.removeEventListener('pointermove', onPointerMove);
 		window.removeEventListener('pointerup', onPointerUp);
 		window.removeEventListener('pointercancel', onPointerUp);
-		if (chrome.id === 'game-guide-float' || chrome.classList.contains('game-guide-float')) {
-			syncSessionLeaderboardStack();
-		}
 	}
 
 	handle.addEventListener('pointerdown', function(event) {
@@ -1368,8 +1369,14 @@ function initOneFloatPanel(chrome, workspace) {
 		pointerId = event.pointerId;
 		startX = event.clientX;
 		startY = event.clientY;
-		originLeft = chrome.offsetLeft;
-		originTop = chrome.offsetTop;
+		if (isFixedPanel()) {
+			var rect = chrome.getBoundingClientRect();
+			originLeft = rect.left;
+			originTop = rect.top;
+		} else {
+			originLeft = chrome.offsetLeft;
+			originTop = chrome.offsetTop;
+		}
 		chrome.classList.add('is-dragging');
 		handle.setPointerCapture(event.pointerId);
 		window.addEventListener('pointermove', onPointerMove);
@@ -1377,3 +1384,40 @@ function initOneFloatPanel(chrome, workspace) {
 		window.addEventListener('pointercancel', onPointerUp);
 	});
 }
+
+// About dialog (credits)
+document.addEventListener('click', function(event) {
+	var dialog = document.getElementById('game-about-dialog');
+	if (!dialog) {
+		return;
+	}
+	if (event.target.closest('[data-about-open]')) {
+		event.preventDefault();
+		if (typeof dialog.showModal === 'function' && !dialog.open) {
+			dialog.showModal();
+		}
+		return;
+	}
+	if (event.target.closest('[data-about-close]') || event.target === dialog) {
+		event.preventDefault();
+		if (dialog.open) {
+			dialog.close();
+		}
+	}
+});
+
+// Tutors: switch the sidebar between the Run model view and the leaderboard
+document.addEventListener('click', function(event) {
+	var tab = event.target.closest('[data-sidebar-view]');
+	if (!tab) {
+		return;
+	}
+	event.preventDefault();
+	var view = tab.getAttribute('data-sidebar-view');
+	document.body.classList.toggle('sidebar-view-leaderboard', view === 'leaderboard');
+	document.querySelectorAll('[data-sidebar-view]').forEach(function(btn) {
+		var on = btn === tab;
+		btn.classList.toggle('selected', on);
+		btn.setAttribute('aria-selected', on ? 'true' : 'false');
+	});
+});

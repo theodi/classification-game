@@ -49,19 +49,8 @@
         <a href="#play" class="logo toggle-link" aria-label="Open Data Institute"></a>
         <nav class="main-nav" aria-label="Game">
           <ul>
-            <%
-              var showTutorGroupBtn = ((typeof isTutor !== 'undefined' && isTutor) ||
-                (typeof user !== 'undefined' && user && (user.type === 'teacher' || user.type === 'admin'))) &&
-                typeof session !== 'undefined' && session && session !== 'selfpaced' &&
-                typeof leaderboardId !== 'undefined' && leaderboardId;
-            %>
-            <% if (showTutorGroupBtn) { %>
-              <li>
-                <button type="button" class="game-nav-btn" data-new-group-submission title="Clear the current tree and submit a new tree for a group">New group</button>
-              </li>
-            <% } %>
             <li>
-              <button type="button" class="game-nav-btn" data-guide-overlay-toggle aria-pressed="true">Hide tutorials</button>
+              <a href="#about" class="game-nav-link" data-about-open aria-haspopup="dialog">About</a>
             </li>
           </ul>
         </nav>
@@ -77,10 +66,19 @@
     <%- include('../partials/decisionTree') %>
     <%- include('../partials/gameLeaderboards') %>
     <%- include('../partials/about') %>
-    <footer id="footer">
-      <p>Housing data from R2D3, "A Visual Introduction to Machine Learning" by Stephanie Yee and Tony Chu (<a href="http://www.r2d3.us">http://www.r2d3.us</a>), licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Selected, reduced to five features and arranged into card sets by the Open Data Institute.</p>
-    </footer>
   </div>
+  <dialog id="game-about-dialog" class="admin-modal game-message-dialog game-about-dialog" aria-labelledby="game-about-title">
+    <div class="admin-modal-card game-message-card">
+      <h2 id="game-about-title" class="game-message-title">About</h2>
+      <div class="game-message-body game-about-body">
+        <p>This game was developed by the Open Data Institute based upon a tutorial written by <a href="https://www.linkedin.com/in/stephaniejyee/" target="_blank" rel="noopener">Stephanie Yee</a> and <a href="https://www.linkedin.com/in/tonyhschu/" target="_blank" rel="noopener">Tony Chu</a> which you can find at <a href="http://www.r2d3.us/" target="_blank" rel="noopener">r2d3.us</a>.</p>
+        <p>Housing data from R2D3, "A Visual Introduction to Machine Learning" by Stephanie Yee and Tony Chu (<a href="http://www.r2d3.us" target="_blank" rel="noopener">http://www.r2d3.us</a>), licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>. Selected, reduced to five features and arranged into card sets by the Open Data Institute.</p>
+      </div>
+      <div class="game-message-actions">
+        <button type="button" class="flow-leaf-btn game-message-confirm" data-about-close>Close</button>
+      </div>
+    </div>
+  </dialog>
 <script type="text/javascript">
   var group = <%= typeof set !== 'undefined' && set ? Number(set) || 1 : 1 %>;
   var requireEvaluationPin = <%= requireEvaluationPin %>;

@@ -185,6 +185,24 @@ function saveResult() {
 	return result;
 }
 
+/** Tutors: show the group currently being entered (the team name) in the sidebar. */
+function updateSidebarGroupName() {
+	var el = document.getElementById('game-sidebar-group-name');
+	if (!el) {
+		return;
+	}
+	var name = (typeof player_name === 'string' ? player_name : '').replace(/<[^>]*>/g, '').trim();
+	if (!name || name === 'Team' || name === 'Tutor') {
+		el.textContent = 'No group yet';
+		el.classList.add('is-empty');
+		el.removeAttribute('title');
+		return;
+	}
+	el.textContent = name;
+	el.title = name;
+	el.classList.remove('is-empty');
+}
+
 function syncPlayerWelcome() {
 	var welcome = document.getElementById('playerWelcome');
 	var change = document.getElementById('changeName');
@@ -201,6 +219,7 @@ function syncPlayerWelcome() {
 	if (change && !lockPlayerName) {
 		change.style.display = (name && name !== 'Team') ? '' : 'none';
 	}
+	updateSidebarGroupName();
 }
 
 /** Open the evaluation team-name step (pretty UI) instead of window.prompt. */
@@ -579,7 +598,6 @@ function closeClusterBrowse() {
 	}
 }
 
-var DECK_ROLLED_PREF_KEY = 'deckRolled';
 var EVAL_COLLAPSED_PREF_KEY = 'evalResultsCollapsed';
 
 function isDeckRolled() {
@@ -587,32 +605,16 @@ function isDeckRolled() {
 	return !!(deck && deck.classList.contains('is-deck-rolled'));
 }
 
-function setDeckRolled(rolled) {
+function setDeckRolled() {
+	// The card box is always expanded; kept so older callers (guided tours) keep working.
 	var deck = document.querySelector('.game-training-deck');
-	var btn = document.querySelector('[data-deck-roll]');
-	var label = document.querySelector('[data-deck-roll-label]');
-	var next = !!rolled;
 	if (deck) {
-		deck.classList.toggle('is-deck-rolled', next);
+		deck.classList.remove('is-deck-rolled');
 	}
-	if (btn) {
-		btn.setAttribute('aria-expanded', next ? 'false' : 'true');
-		btn.title = next ? 'Expand cards' : 'Roll up cards to save space';
-	}
-	if (label) {
-		label.textContent = next ? 'Expand cards' : 'Roll up cards';
-	}
-	try {
-		window.localStorage.setItem(DECK_ROLLED_PREF_KEY, next ? '1' : '0');
-	} catch (err) {}
 }
 
 function syncDeckRolledFromStorage() {
-	var preferred = false;
-	try {
-		preferred = window.localStorage.getItem(DECK_ROLLED_PREF_KEY) === '1';
-	} catch (err) {}
-	setDeckRolled(preferred);
+	setDeckRolled(false);
 }
 
 function isEvalResultsCollapsed() {
@@ -686,7 +688,19 @@ function syncEvalResultsCollapsedFromStorage() {
 window.setDeckRolled = setDeckRolled;
 window.isDeckRolled = isDeckRolled;
 window.syncDeckRolledFromStorage = syncDeckRolledFromStorage;
+window.updateSidebarGroupName = updateSidebarGroupName;
 window.setEvalResultsCollapsed = setEvalResultsCollapsed;
+
+// Other code paths set player_name and write #playerWelcome directly; follow those too.
+$(function() {
+	var welcome = document.getElementById('playerWelcome');
+	if (welcome && window.MutationObserver) {
+		new MutationObserver(updateSidebarGroupName).observe(welcome, {
+			childList: true, characterData: true, subtree: true, attributes: true
+		});
+	}
+	updateSidebarGroupName();
+});
 window.isEvalResultsCollapsed = isEvalResultsCollapsed;
 window.syncEvalResultsCollapsedFromStorage = syncEvalResultsCollapsedFromStorage;
 window.syncEvalCompactScore = syncEvalCompactScore;
@@ -698,24 +712,6 @@ document.addEventListener('click', function(event) {
 			event.preventDefault();
 		}
 		startFreshGroupSubmission();
-		return;
-	}
-	var scoreGuideToggle = event.target.closest('[data-score-guide-toggle]');
-	if (scoreGuideToggle) {
-		if (event.preventDefault) {
-			event.preventDefault();
-		}
-		var lbFloat = document.querySelector('.game-session-lb-float');
-		var guideLabel = document.querySelector('[data-score-guide-label]');
-		if (lbFloat) {
-			var collapsed = !lbFloat.classList.contains('is-score-guide-collapsed');
-			lbFloat.classList.toggle('is-score-guide-collapsed', collapsed);
-			scoreGuideToggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-			scoreGuideToggle.title = collapsed ? 'Show score guide' : 'Hide score guide';
-			if (guideLabel) {
-				guideLabel.textContent = collapsed ? 'Show score guide' : 'Hide score guide';
-			}
-		}
 		return;
 	}
 	var evalResultsToggle = event.target.closest('[data-eval-results-toggle]');
@@ -735,14 +731,6 @@ document.addEventListener('click', function(event) {
 		if (rerun && !rerun.classList.contains('hidden')) {
 			rerun.click();
 		}
-		return;
-	}
-	var rollBtn = event.target.closest('[data-deck-roll]');
-	if (rollBtn) {
-		if (event.preventDefault) {
-			event.preventDefault();
-		}
-		setDeckRolled(!isDeckRolled());
 		return;
 	}
 	if (event.target.closest('[data-bring-cards-back]')) {
@@ -1160,15 +1148,6 @@ function paintLoadedEvaluationScoreTable() {
 	}
 	if ((results.score || results.score === 0) && typeof highlightScoreGuide === 'function') {
 		highlightScoreGuide(results.score);
-	}
-	var lbFloat = document.querySelector('.game-session-lb-float');
-	if (lbFloat) {
-		lbFloat.classList.remove('is-score-guide-collapsed');
-	}
-	var guideToggle = document.querySelector('[data-score-guide-toggle]');
-	if (guideToggle) {
-		guideToggle.setAttribute('aria-expanded', 'true');
-		guideToggle.title = 'Hide score guide';
 	}
 }
 

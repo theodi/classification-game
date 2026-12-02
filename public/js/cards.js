@@ -236,13 +236,14 @@ function getRandomPurples(count) {
     });
 }
 
-function dealTestSet() {
-    var deck = document.getElementById('test-set');
+/* Time for a freshly dealt card box to settle before the cards fly out to the tree. */
+var CARD_DEAL_SETTLE_MS = 1400;
+
+/** Deal the cards sitting in a deck box (test / evaluation) with the stagger animation. */
+function dealDeckCards(deckId) {
+    var deck = document.getElementById(deckId);
     if (!deck) {
         return;
-    }
-    if (typeof returnCardsInstant === 'function' && cards.testSet && cards.testSet.length) {
-        returnCardsInstant(cards.testSet, 'test-set', 'p');
     }
     deck.classList.remove('game-deck-dealing');
     void deck.offsetWidth;
@@ -251,10 +252,21 @@ function dealTestSet() {
     cardsInDeck.forEach(function(card, index) {
         card.style.setProperty('--deal-i', String(index));
     });
-    window.clearTimeout(dealTestSet._timer);
-    dealTestSet._timer = window.setTimeout(function() {
+    window.clearTimeout(deck._dealTimer);
+    deck._dealTimer = window.setTimeout(function() {
         deck.classList.remove('game-deck-dealing');
     }, 1200 + cardsInDeck.length * 40);
+}
+
+function dealTestSet() {
+    var deck = document.getElementById('test-set');
+    if (!deck) {
+        return;
+    }
+    if (typeof returnCardsInstant === 'function' && cards.testSet && cards.testSet.length) {
+        returnCardsInstant(cards.testSet, 'test-set', 'p');
+    }
+    dealDeckCards('test-set');
 }
 
 function reshuffleAndDealTestSet(count) {
@@ -323,9 +335,49 @@ function moveAnimate(element, newParent) {
         'z-index': 1000
     });
     element.hide();
-    temp.animate({ top: newOffset.top, left: newOffset.left }, 'slow', function() {
-        element.show();
-        temp.remove();
+    // In evaluation the scores box floats over the tree: the flying card passes under it.
+    var overlay = null;
+    if (document.body.classList.contains('stage-evaluation')) {
+        var chrome = document.querySelector('.game-deck-chrome');
+        if (chrome && window.getComputedStyle(chrome).position === 'fixed') {
+            overlay = chrome;
+        }
+    }
+    function clipUnderOverlay() {
+        if (!overlay) {
+            return;
+        }
+        var box = overlay.getBoundingClientRect();
+        var pos = temp.offset();
+        var w = temp.outerWidth();
+        var h = temp.outerHeight();
+        var x1 = box.left + window.pageXOffset - pos.left;
+        var y1 = box.top + window.pageYOffset - pos.top;
+        var x2 = x1 + box.width;
+        var y2 = y1 + box.height;
+        if (x2 <= 0 || y2 <= 0 || x1 >= w || y1 >= h) {
+            temp.css('clip-path', 'none');
+            return;
+        }
+        // Outer rectangle is padded and the hole clamped to it, so the card edges inside the hole are cut cleanly.
+        var pad = 6;
+        var lo = -pad;
+        var hiX = w + pad;
+        var hiY = h + pad;
+        x1 = Math.max(lo, x1);
+        y1 = Math.max(lo, y1);
+        x2 = Math.min(hiX, x2);
+        y2 = Math.min(hiY, y2);
+        temp.css('clip-path', 'polygon(evenodd, ' + lo + 'px ' + lo + 'px, ' + hiX + 'px ' + lo + 'px, ' + hiX + 'px ' + hiY + 'px, ' + lo + 'px ' + hiY + 'px, ' + lo + 'px ' + lo + 'px, ' +
+            x1 + 'px ' + y1 + 'px, ' + x2 + 'px ' + y1 + 'px, ' + x2 + 'px ' + y2 + 'px, ' + x1 + 'px ' + y2 + 'px, ' + x1 + 'px ' + y1 + 'px)');
+    }
+    temp.animate({ top: newOffset.top, left: newOffset.left }, {
+        duration: 'slow',
+        step: clipUnderOverlay,
+        complete: function() {
+            element.show();
+            temp.remove();
+        }
     });
 }
 
@@ -430,9 +482,13 @@ function sortCards(cardset, color, number, onSettled) {
     }
     assignBoxes(cardset);
     var interval = 0;
+    var sortToken = evalRunToken;
     cardset.forEach(function(card) {
         $('#' + color + card.index).removeAttr('style');
         setTimeout(function() {
+            if (color === 'r' && sortToken !== evalRunToken) {
+                return;
+            }
             animateCard(card, color);
         }, interval);
         interval += 200;
@@ -725,12 +781,13 @@ function startGuidedTest() {
         setPlayMode('test', { force: true });
     }
     reshuffleAndDealTestSet(20);
+    // Let the dealt cards sit in the card box first, then send them into the tree.
     window.setTimeout(function() {
         if (window.gameTree && typeof window.gameTree.showAllLeafCards === 'function') {
             window.gameTree.showAllLeafCards();
         }
         sortCards(cards.testSet, 'p');
-    }, 550);
+    }, CARD_DEAL_SETTLE_MS);
 }
 
 function setElementToOption(elementid, option) {
@@ -1052,7 +1109,23 @@ function paintRun(number, options) {
     }
 }
 
+// Bumped whenever an evaluation starts or is abandoned; pending timers from an older run bail out.
+var evalRunToken = 0;
+
+function abortEvaluationRun() {
+    evalRunToken += 1;
+    $('body > card').stop(true).remove();
+    setEvaluationStatusMessage('');
+    if (typeof clearSessionPendingTeam === 'function') {
+        clearSessionPendingTeam();
+    }
+    if (typeof renderSessionLeaderboardFromLocal === 'function') {
+        renderSessionLeaderboardFromLocal();
+    }
+}
+
 function showRun(cardset, number, onSettled) {
+    var runToken = evalRunToken;
     clearNonEvaluationCardsFromTree();
     clearRendered(cards.evaluationSet, 'r');
     cards.evaluationSet = cardset;
@@ -1061,12 +1134,22 @@ function showRun(cardset, number, onSettled) {
         rCount += 1;
         rDone[card.index] = true;
     });
-    sortCards(cardset, 'r', number, function() {
-        paintRun(number);
-        if (typeof onSettled === 'function') {
-            onSettled();
+    // Deal the run into the card box first, then send the cards into the tree.
+    dealDeckCards('evaluation-set');
+    setTimeout(function() {
+        if (runToken !== evalRunToken) {
+            return;
         }
-    });
+        sortCards(cardset, 'r', number, function() {
+            if (runToken !== evalRunToken) {
+                return;
+            }
+            paintRun(number);
+            if (typeof onSettled === 'function') {
+                onSettled();
+            }
+        });
+    }, CARD_DEAL_SETTLE_MS);
 }
 
 function scoreGuideBand(score) {
@@ -1152,15 +1235,22 @@ function finishEvaluation() {
 }
 
 function playRuns(runs, number) {
+    var runToken = evalRunToken;
     setEvaluationStatusMessage('Showing run ' + number + '…');
     showRun(runs[number - 1], number, function() {
         var pauseMs = 2200;
         if (number < 4) {
             setTimeout(function() {
-                playRuns(runs, number + 1);
+                if (runToken === evalRunToken) {
+                    playRuns(runs, number + 1);
+                }
             }, pauseMs);
         } else {
-            setTimeout(finishEvaluation, pauseMs);
+            setTimeout(function() {
+                if (runToken === evalRunToken) {
+                    finishEvaluation();
+                }
+            }, pauseMs);
         }
     });
 }
@@ -1245,6 +1335,7 @@ function autoEvaluate() {
             evalFlowPhase = 'running';
         }
     }
+    evalRunToken += 1;
     playRuns(runs, 1);
 }
 

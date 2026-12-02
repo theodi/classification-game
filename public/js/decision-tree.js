@@ -44,7 +44,10 @@ function saveData() {
 	window.localStorage.setItem(sessionId,JSON.stringify(storage));
 }
 
-function sendResult(result) {
+var resultSyncedIds = {};
+
+function sendResult(result, options) {
+    var opts = options || {};
     $.ajax({
         url: '/result',
         type: 'POST',
@@ -52,13 +55,51 @@ function sendResult(result) {
         data: JSON.stringify(result),
         dataType: 'json',
         success: function(response) {
-            // Handle a successful response here
+            resultSyncedIds[result.id] = true;
             console.log('Request successful:', response);
         },
         error: function(xhr, status, error) {
-            // Handle errors here
-            console.error('Request failed:', status, error);
+            console.error('Request failed:', status, error, xhr && xhr.responseText);
+            if (opts.silent) {
+                return;
+            }
+            var reason = (xhr && xhr.responseText) ? String(xhr.responseText).slice(0, 160) : (error || status);
+            var text = 'Your score could not be saved to the server (' + reason +
+              '). It is kept in this browser and will be retried when you reopen the session.';
+            if (typeof gameAlert === 'function') {
+                gameAlert(text);
+            } else {
+                alert(text);
+            }
         }
+    });
+}
+
+// Evaluations are also kept in localStorage. If one never reached the server
+// (outage, rejected payload, rate limit) send it again; the server upserts by id.
+function resubmitUnsyncedResults(serverRows) {
+    if (typeof replayOnly !== 'undefined' && replayOnly) {
+        return;
+    }
+    var local = (typeof storage !== 'undefined' && storage && storage.results) ? storage.results : [];
+    if (!local.length) {
+        return;
+    }
+    var onServer = {};
+    (serverRows || []).forEach(function(row) {
+        if (row && row.id) {
+            onServer[row.id] = true;
+        }
+    });
+    local.forEach(function(item) {
+        if (!item || !item.id || onServer[item.id] || resultSyncedIds[item.id]) {
+            return;
+        }
+        if (item.sessionId && String(item.sessionId) !== String(sessionId)) {
+            return;
+        }
+        resultSyncedIds[item.id] = true;
+        sendResult(item, { silent: true });
     });
 }
 
@@ -820,6 +861,7 @@ function renderLeaderboard(data, prefix) {
   });
 
   if (prefix === 'session') {
+    resubmitUnsyncedResults(rows);
     var sessionBody = document.getElementById('session-leaderboard-body');
     if (!sessionBody) return;
     sessionBody.innerHTML = '';

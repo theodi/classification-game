@@ -413,11 +413,13 @@ app.get('/evaluationPin', function(req, res) {
 });
 
 
-// Anonymous players: very low per-IP cap. Signed-in teachers/users: higher per-account cap.
+// Anonymous players: per-IP cap, sized for a classroom of teams sharing one
+// school/NAT address (each team may submit several attempts). Signed-in
+// teachers/users: higher per-account cap.
 const resultSubmitLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: function(req) {
-    return currentAccount(req) ? 120 : 6;
+    return currentAccount(req) ? 120 : 90;
   },
   standardHeaders: true,
   legacyHeaders: false,

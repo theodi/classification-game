@@ -1,6 +1,6 @@
 {
   "name": "classification-game",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "An interactive decision tree machine learning game",
   "main": "mlgame.js",
   "scripts": {
@@ -29,7 +29,7 @@
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.17.3",
     "googleapis": "^181.0.0",
-    "mongodb": "^3.6.6",
+    "mongodb": "^7.10.0",
     "nodemailer": "^10.6.1",
     "nodemon": "^3.1.14",
     "passport": "^0.6.0",
@@ -37,7 +37,7 @@
   },
   "overrides": {
     "nodemon": {
-      "minimatch": "11.0.9"
+      "minimatch": "^11.0.10"
     }
   }
 }

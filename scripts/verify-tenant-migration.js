@@ -30,7 +30,8 @@ function fail(errors, message) {
 async function main() {
   const uri = process.env.MONGO_URI || 'mongodb://localhost:27017/ClassificationGameMigrate';
   const dbName = process.env.MONGO_DB || 'ClassificationGameMigrate';
-  const client = await MongoClient.connect(uri, { useUnifiedTopology: true });
+  const client = new MongoClient(uri);
+  await client.connect();
   const db = client.db(dbName);
   const errors = [];
 

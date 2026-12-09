@@ -13,7 +13,7 @@ const https = require('https');
 const dbo = require("./db/conn");
 const cors = require('cors');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
-var ObjectId = require('mongodb').ObjectID;
+const { ObjectId } = require('mongodb');
 const accounts = require('./lib/accounts');
 const tenants = require('./lib/tenants');
 const groups = require('./lib/groups');
@@ -372,61 +372,58 @@ app.get('/leaderboard/:id', function(req, res) {
   return res.redirect('/tenants/' + req.params.id);
 });
 
-app.get('/result/:resultId', function(req, res) {
+app.get('/result/:resultId', async function(req, res) {
   if (!isTeacher(req)) {
     res.locals.pageTitle ="401 Unauthorised";
     return res.status(401).render("errors/401");
-  } else {
-    var dbConnect = dbo.getDb();
-    dbConnect
-      .collection('Results')
-      .findOne({"id" : req.params.resultId}, function(err,data) {
-        res.set('Content-Type', 'application/json');
-        res.send(JSON.stringify(data, null, 4));
-      });
+  }
+  try {
+    const data = await dbo.getDb().collection('Results').findOne({ id: req.params.resultId });
+    res.set('Content-Type', 'application/json');
+    res.send(JSON.stringify(data, null, 4));
+  } catch (err) {
+    console.error(err);
+    return res.status(500).send('Error loading result');
   }
 });
 
-app.get('/result/:resultId/tree', function(req, res) {
+app.get('/result/:resultId/tree', async function(req, res) {
   if (!isTeacher(req)) {
     res.locals.pageTitle ="401 Unauthorised";
     return res.status(401).render("errors/401");
-  } else {
-    var dbConnect = dbo.getDb();
-    dbConnect
-      .collection('Results')
-      .findOne({"id" : req.params.resultId}, function(err,data) {
-        if (!data) {
-          res.locals.pageTitle = "404 Not Found";
-          return res.status(404).render("errors/404");
-        }
-        function renderReplay(lbdata) {
-          var tenantId = lbdata
-            ? (tenants.sessionTenantId(lbdata) || tenants.sessionTenantId(lbdata))
-            : '';
-          res.render('pages/game', gameView({
-            sessionId: data.sessionId,
-            leaderboardId: tenantId,
-            tenantId: tenantId,
-            evalSetId: data.evalSetId || (lbdata && lbdata.evalSetId) || '',
-            resultId: req.params.resultId,
-            isTutor: true,
-            requireEvaluationPin: false,
-            entryMode: false,
-            replayOnly: true,
-            teamName: data.playerName || '',
-            sessionName: (lbdata && lbdata.name) || ''
-          }));
-        }
-        if (!data.sessionId || !ObjectId.isValid(data.sessionId)) {
-          return renderReplay(null);
-        }
-        dbConnect
-          .collection('Sessions')
-          .findOne({"_id": new ObjectId(data.sessionId)}, function(err, lbdata) {
-            renderReplay(lbdata);
-          });
-      });
+  }
+  try {
+    const data = await dbo.getDb().collection('Results').findOne({ id: req.params.resultId });
+    if (!data) {
+      res.locals.pageTitle = "404 Not Found";
+      return res.status(404).render("errors/404");
+    }
+    function renderReplay(lbdata) {
+      var tenantId = lbdata
+        ? (tenants.sessionTenantId(lbdata) || tenants.sessionTenantId(lbdata))
+        : '';
+      res.render('pages/game', gameView({
+        sessionId: data.sessionId,
+        leaderboardId: tenantId,
+        tenantId: tenantId,
+        evalSetId: data.evalSetId || (lbdata && lbdata.evalSetId) || '',
+        resultId: req.params.resultId,
+        isTutor: true,
+        requireEvaluationPin: false,
+        entryMode: false,
+        replayOnly: true,
+        teamName: data.playerName || '',
+        sessionName: (lbdata && lbdata.name) || ''
+      }));
+    }
+    if (!data.sessionId || !ObjectId.isValid(data.sessionId)) {
+      return renderReplay(null);
+    }
+    const lbdata = await dbo.getDb().collection('Sessions').findOne({ _id: new ObjectId(data.sessionId) });
+    return renderReplay(lbdata);
+  } catch (err) {
+    console.error(err);
+    return res.status(500).send('Error loading result');
   }
 });
 
@@ -494,16 +491,17 @@ app.post('/result', resultSubmitLimiter, async function(req, res) {
     }
   }
   result.accountId = account ? String(account.id) : null;
-  var dbConnect = dbo.getDb();
-  dbConnect
-    .collection('Results')
-    .updateOne({"id": result.id}, { $set: result }, { upsert: true },
-    function(err) {
-      if (err) {
-        return res.status(500).send("Result not accepted");
-      }
-      return res.status(201).json({ ok: true });
-    });
+  try {
+    await dbo.getDb().collection('Results').updateOne(
+      { id: result.id },
+      { $set: result },
+      { upsert: true }
+    );
+    return res.status(201).json({ ok: true });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).send("Result not accepted");
+  }
 });
 
 app.get('/profile', async function(req, res) {
